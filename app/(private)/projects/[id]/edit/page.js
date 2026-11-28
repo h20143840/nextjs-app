@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import ProjectForm from "@/components/ProjectForm";
 import { api, toItem } from "@/lib/api";
+import { usePageTitle } from "@/lib/usePageTitle";
 
 export default function EditProjectPage() {
   const { id } = useParams();
@@ -13,6 +14,8 @@ export default function EditProjectPage() {
   const [project, setProject] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
+
+  usePageTitle(project ? `Edit ${project.name}` : null);
 
   useEffect(() => {
     let ignore = false;

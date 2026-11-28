@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { api, toItem } from "@/lib/api";
+import { usePageTitle } from "@/lib/usePageTitle";
 
 export default function ProjectDetailPage() {
   const { id } = useParams();
@@ -14,6 +15,8 @@ export default function ProjectDetailPage() {
   const [error, setError] = useState(null);
   const [deleting, setDeleting] = useState(false);
   const [deleteError, setDeleteError] = useState("");
+
+  usePageTitle(project?.name);
 
   useEffect(() => {
     let ignore = false;

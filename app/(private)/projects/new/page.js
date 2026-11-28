@@ -3,9 +3,12 @@
 import { useRouter } from "next/navigation";
 import ProjectForm from "@/components/ProjectForm";
 import { api } from "@/lib/api";
+import { usePageTitle } from "@/lib/usePageTitle";
 
 export default function NewProjectPage() {
   const router = useRouter();
+
+  usePageTitle("New project");
 
   async function handleCreate(values) {
     // API returns 202 { message } only, not the new project, so go back to the list
