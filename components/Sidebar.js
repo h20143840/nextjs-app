@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { logout } from "@/lib/api";
@@ -17,16 +17,38 @@ export default function Sidebar() {
   const pathname = usePathname();
   const router = useRouter();
   const isLoggedIn = useIsLoggedIn();
+  const [menuOpen, setMenuOpen] = useState(false);
   const [loggingOut, setLoggingOut] = useState(false);
 
-  // Ternary: logged in = all links, logged out = public links only
   const visibleLinks = isLoggedIn ? links : links.filter((link) => link.public);
 
   function isActive(href) {
     return href === "/" ? pathname === "/" : pathname.startsWith(href);
   }
 
+  function closeMenu() {
+    setMenuOpen(false);
+  }
+
+  // While the mobile menu is open: Escape closes it, and the page behind can't scroll
+  useEffect(() => {
+    if (!menuOpen) return;
+
+    function handleKey(e) {
+      if (e.key === "Escape") setMenuOpen(false);
+    }
+
+    window.addEventListener("keydown", handleKey);
+    document.body.style.overflow = "hidden";
+
+    return () => {
+      window.removeEventListener("keydown", handleKey);
+      document.body.style.overflow = "";
+    };
+  }, [menuOpen]);
+
   async function handleLogout() {
+    closeMenu();
     setLoggingOut(true);
     await logout();
     setLoggingOut(false);
@@ -34,55 +56,105 @@ export default function Sidebar() {
   }
 
   return (
-    <aside className="sticky top-0 flex h-dvh w-24 shrink-0 flex-col bg-sidebar px-2 py-6 md:w-56 md:px-4">
-      <Link
-        href="/"
-        className="mb-8 rounded px-2 text-sm font-bold text-white md:text-xl"
-      >
-        Project<span className="text-accent">Hub</span>
-      </Link>
-
-      <nav aria-label="Main" className="flex-1">
-        <ul className="space-y-1">
-          {visibleLinks.map((link) => {
-            const active = isActive(link.href);
-            return (
-              <li key={link.href}>
-                <Link
-                  href={link.href}
-                  aria-current={active ? "page" : undefined}
-                  className={`block rounded-lg border-l-4 px-2 py-3 text-sm md:px-3 md:py-2 md:text-base ${
-                    active
-                      ? "border-accent bg-sidebar-hover font-semibold text-accent"
-                      : "border-transparent text-sidebar-text hover:bg-sidebar-hover hover:text-white"
-                  }`}
-                >
-                  {link.label}
-                </Link>
-              </li>
-            );
-          })}
-        </ul>
-      </nav>
-
-      {/* Ternary: Logout button when logged in, Login link when not */}
-      {isLoggedIn ? (
+    <>
+      {/* Mobile top bar: hidden from md (768px) up */}
+      <header className="sticky top-0 z-30 flex items-center justify-between bg-sidebar px-4 py-3 md:hidden">
+        <Link
+          href="/"
+          className="rounded text-lg font-bold text-white"
+          onClick={closeMenu}
+        >
+          My<span className="text-accent">JamJar</span>
+        </Link>
         <button
           type="button"
-          onClick={handleLogout}
-          disabled={loggingOut}
-          className="btn-primary py-3 text-center text-sm md:py-2 md:text-base"
+          onClick={() => setMenuOpen(true)}
+          aria-label="Open menu"
+          aria-expanded={menuOpen}
+          aria-controls="sidebar"
+          className="rounded-lg p-2 text-2xl leading-none text-white hover:bg-sidebar-hover"
         >
-          {loggingOut ? "Logging out..." : "Logout"}
+          ☰
         </button>
-      ) : (
-        <Link
-          href="/login"
-          className="btn-primary py-3 text-center text-sm md:py-2 md:text-base"
-        >
-          Login
-        </Link>
-      )}
-    </aside>
+      </header>
+
+      {/* Dark backdrop behind the open menu; tap it to close */}
+      {menuOpen ? (
+        <div
+          className="fixed inset-0 z-40 bg-slate-900/50 md:hidden"
+          onClick={closeMenu}
+          aria-hidden="true"
+        />
+      ) : null}
+
+      {/* The sidebar: slides in on mobile, always visible from md up */}
+      <aside
+        id="sidebar"
+        className={`fixed inset-y-0 left-0 z-50 flex w-64 flex-col bg-sidebar px-4 py-6 transition-[transform,visibility] duration-200 motion-reduce:transition-none md:sticky md:top-0 md:z-auto md:visible md:h-dvh md:w-56 md:shrink-0 md:translate-x-0 ${
+          menuOpen ? "visible translate-x-0" : "invisible -translate-x-full"
+        }`}
+      >
+        <div className="mb-8 flex items-center justify-between">
+          <Link
+            href="/"
+            className="rounded px-2 text-xl font-bold text-white"
+            onClick={closeMenu}
+          >
+            My<span className="text-accent">JamJar</span>
+          </Link>
+          <button
+            type="button"
+            onClick={closeMenu}
+            aria-label="Close menu"
+            className="rounded-lg p-2 text-xl leading-none text-white hover:bg-sidebar-hover md:hidden"
+          >
+            ✕
+          </button>
+        </div>
+
+        <nav aria-label="Main" className="flex-1">
+          <ul className="space-y-1">
+            {visibleLinks.map((link) => {
+              const active = isActive(link.href);
+              return (
+                <li key={link.href}>
+                  <Link
+                    href={link.href}
+                    onClick={closeMenu}
+                    aria-current={active ? "page" : undefined}
+                    className={`block rounded-lg border-l-4 px-3 py-3 md:py-2 ${
+                      active
+                        ? "border-accent bg-sidebar-hover font-semibold text-accent"
+                        : "border-transparent text-sidebar-text hover:bg-sidebar-hover hover:text-white"
+                    }`}
+                  >
+                    {link.label}
+                  </Link>
+                </li>
+              );
+            })}
+          </ul>
+        </nav>
+
+        {isLoggedIn ? (
+          <button
+            type="button"
+            onClick={handleLogout}
+            disabled={loggingOut}
+            className="btn-primary py-3 text-center md:py-2"
+          >
+            {loggingOut ? "Logging out..." : "Logout"}
+          </button>
+        ) : (
+          <Link
+            href="/login"
+            onClick={closeMenu}
+            className="btn-primary py-3 text-center md:py-2"
+          >
+            Login
+          </Link>
+        )}
+      </aside>
+    </>
   );
 }

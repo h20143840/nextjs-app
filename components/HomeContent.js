@@ -28,7 +28,7 @@ export default function HomeContent() {
     <div className="space-y-10">
       <section className="card flex flex-col items-center gap-6 text-center sm:p-12">
         <h1 className="text-3xl font-bold text-heading sm:text-4xl">
-          Welcome to Project<span className="text-primary">Hub</span>
+          Welcome to My<span className="text-primary">JamJar</span>
         </h1>
         <p className="max-w-xl text-muted">
           {isLoggedIn

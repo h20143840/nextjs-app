@@ -12,7 +12,7 @@ export const metadata = {
 export default function RootLayout({ children }) {
   return (
     <html lang="en-AU">
-      <body className="flex min-h-screen bg-page text-body antialiased">
+      <body className="flex min-h-screen flex-col bg-page text-body antialiased md:flex-row">
         <a
           href="#main-content"
           className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded-lg focus:bg-surface focus:px-4 focus:py-2 focus:font-medium focus:text-heading focus:shadow-lg"
