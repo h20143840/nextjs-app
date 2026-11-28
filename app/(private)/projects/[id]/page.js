@@ -119,10 +119,8 @@ export default function ProjectDetailPage() {
 
         <dl className="details">
           <div>
-            <dt className="text-muted">Created</dt>
-            <dd className="font-medium text-heading">
-              {project.created?.human}
-            </dd>
+            <dt>Created</dt>
+            <dd>{project.created?.human}</dd>
           </div>
         </dl>
       </section>

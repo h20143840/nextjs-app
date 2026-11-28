@@ -149,8 +149,8 @@ export default function TaskDetailPage() {
             </dd>
           </div>
           <div>
-            <dt className="text-muted">Created</dt>
-            <dd className="font-medium text-heading">{task.created?.human}</dd>
+            <dt>Created</dt>
+            <dd>{task.created?.human}</dd>
           </div>
         </dl>
 
