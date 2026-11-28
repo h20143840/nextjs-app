@@ -87,7 +87,7 @@ export default function TaskDetailPage() {
 
   return (
     <div className="space-y-6">
-      <Link href="/tasks" className="text-sm text-primary hover:underline">
+      <Link href="/tasks" className="back-link">
         &larr; All tasks
       </Link>
 
@@ -118,21 +118,18 @@ export default function TaskDetailPage() {
           </div>
         </div>
 
-        <p className="whitespace-pre-line text-body">
+        <p className="description">
           {task.description || (
             <span className="text-muted">No description</span>
           )}
         </p>
 
-        <dl className="mt-6 grid gap-4 border-t border-border pt-4 text-sm sm:grid-cols-2 lg:grid-cols-4">
+        <dl className="details lg:grid-cols-4">
           <div>
-            <dt className="text-muted">Project</dt>
-            <dd className="font-medium">
+            <dt>Project</dt>
+            <dd>
               {task.project ? (
-                <Link
-                  href={`/projects/${task.project.id}`}
-                  className="text-primary hover:underline"
-                >
+                <Link href={`/projects/${task.project.id}`} className="link">
                   {task.project.name}
                 </Link>
               ) : (
@@ -141,16 +138,12 @@ export default function TaskDetailPage() {
             </dd>
           </div>
           <div>
-            <dt className="text-muted">Assigned to</dt>
-            <dd className="font-medium text-heading">
-              {task.assigned_to?.name ?? "Unassigned"}
-            </dd>
+            <dt>Assigned to</dt>
+            <dd>{task.assigned_to?.name ?? "Unassigned"}</dd>
           </div>
           <div>
-            <dt className="text-muted">Due date</dt>
-            <dd
-              className={`font-medium ${overdue ? "text-danger" : "text-heading"}`}
-            >
+            <dt>Due date</dt>
+            <dd className={overdue ? "overdue" : undefined}>
               {task.due_date ? formatDate(task.due_date) : "None"}
               {overdue ? " (overdue)" : ""}
             </dd>

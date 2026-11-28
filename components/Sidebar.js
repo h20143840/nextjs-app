@@ -113,21 +113,17 @@ export default function Sidebar() {
         <nav aria-label="Main" className="flex-1">
           <ul className="space-y-1">
             {links.map((link) => {
-              const active = isActive(link.href);
               const allowed = isLoggedIn || link.public;
 
               return (
                 <li key={link.href}>
                   {allowed ? (
+                    // .sidebar-link styles the current page automatically via aria-current
                     <Link
                       href={link.href}
                       onClick={closeMenu}
-                      aria-current={active ? "page" : undefined}
-                      className={`block rounded-lg border-l-4 px-3 py-3 md:py-2 ${
-                        active
-                          ? "border-accent bg-sidebar-hover font-semibold text-accent"
-                          : "border-transparent text-sidebar-text hover:bg-sidebar-hover hover:text-white"
-                      }`}
+                      aria-current={isActive(link.href) ? "page" : undefined}
+                      className="sidebar-link"
                     >
                       {link.label}
                     </Link>
@@ -135,10 +131,12 @@ export default function Sidebar() {
                     <span
                       aria-disabled="true"
                       title="Log in to access"
-                      className="flex cursor-not-allowed items-center justify-between rounded-lg border-l-4 border-transparent px-3 py-3 text-slate-500 md:py-2"
+                      className="sidebar-link-locked"
                     >
                       {link.label}
-                      <span className="text-xs" aria-hidden="true"></span>
+                      <span className="text-xs" aria-hidden="true">
+                        🔒
+                      </span>
                       <span className="sr-only">(log in to access)</span>
                     </span>
                   )}

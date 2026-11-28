@@ -83,7 +83,7 @@ export default function ProjectDetailPage() {
 
   return (
     <div className="space-y-6">
-      <Link href="/projects" className="text-sm text-primary hover:underline">
+      <Link href="/projects" className="back-link">
         &larr; All projects
       </Link>
 
@@ -111,13 +111,13 @@ export default function ProjectDetailPage() {
           </div>
         </div>
 
-        <p className="whitespace-pre-line text-body">
+        <p className="description">
           {project.description || (
             <span className="text-muted">No description</span>
           )}
         </p>
 
-        <dl className="mt-6 grid gap-4 border-t border-border pt-4 text-sm sm:grid-cols-2">
+        <dl className="details">
           <div>
             <dt className="text-muted">Created</dt>
             <dd className="font-medium text-heading">

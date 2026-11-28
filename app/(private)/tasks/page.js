@@ -53,7 +53,7 @@ export default function TasksPage() {
 
   return (
     <div>
-      <div className="mb-6 flex flex-wrap items-center justify-between gap-4">
+      <div className="page-header">
         <h1 className="page-title mb-0">Tasks</h1>
         <Link href="/tasks/new" className="btn-primary">
           + New task
@@ -75,15 +75,15 @@ export default function TasksPage() {
           {error}
         </p>
       ) : tasks.length === 0 ? (
-        <div className="card text-center">
+        <div className="empty-state">
           <p className="mb-4 text-muted">No tasks yet.</p>
           <Link href="/tasks/new" className="btn-primary">
             Create your first task
           </Link>
         </div>
       ) : (
-        <div className="overflow-x-auto rounded-xl border border-border bg-surface shadow-sm">
-          <table className="w-full text-left text-sm">
+        <div className="table-wrap">
+          <table className="data-table">
             <caption className="sr-only">List of tasks</caption>
             <thead className="border-b border-border bg-page text-xs uppercase tracking-wide text-muted">
               <tr>
@@ -113,10 +113,7 @@ export default function TasksPage() {
                 return (
                   <tr key={task.id} className="hover:bg-page">
                     <td className="px-4 py-3">
-                      <Link
-                        href={`/tasks/${task.id}`}
-                        className="font-medium text-heading hover:text-primary hover:underline"
-                      >
+                      <Link href={`/tasks/${task.id}`} className="row-link">
                         {task.name}
                       </Link>
                       {/* Shown on phones, where the Due column is hidden */}
@@ -136,7 +133,7 @@ export default function TasksPage() {
                       {task.project ? (
                         <Link
                           href={`/projects/${task.project.id}`}
-                          className="text-primary hover:underline"
+                          className="link"
                         >
                           {task.project.name}
                         </Link>
@@ -167,7 +164,7 @@ export default function TasksPage() {
                       <div className="flex justify-end gap-2">
                         <Link
                           href={`/tasks/${task.id}/edit`}
-                          className="rounded-lg px-3 py-1.5 font-medium text-primary hover:bg-sky-50"
+                          className="action-link"
                           aria-label={`Edit ${task.name}`}
                         >
                           Edit
@@ -176,7 +173,7 @@ export default function TasksPage() {
                           type="button"
                           onClick={() => handleDelete(task)}
                           disabled={deletingId === task.id}
-                          className="rounded-lg px-3 py-1.5 font-medium text-danger hover:bg-red-50 disabled:opacity-50"
+                          className="action-danger"
                           aria-label={`Delete ${task.name}`}
                         >
                           {deletingId === task.id ? "Deleting..." : "Delete"}

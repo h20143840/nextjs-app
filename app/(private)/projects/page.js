@@ -52,7 +52,7 @@ export default function ProjectsPage() {
 
   return (
     <div>
-      <div className="mb-6 flex flex-wrap items-center justify-between gap-4">
+      <div className="page-header">
         <h1 className="page-title mb-0">Projects</h1>
         <Link href="/projects/new" className="btn-primary">
           + New project
@@ -74,15 +74,15 @@ export default function ProjectsPage() {
           {error}
         </p>
       ) : projects.length === 0 ? (
-        <div className="card text-center">
+        <div className="empty-state">
           <p className="mb-4 text-muted">No projects yet.</p>
           <Link href="/projects/new" className="btn-primary">
             Create your first project
           </Link>
         </div>
       ) : (
-        <div className="overflow-x-auto rounded-xl border border-border bg-surface shadow-sm">
-          <table className="w-full text-left text-sm">
+        <div className="table-wrap">
+          <table className="data-table">
             <caption className="sr-only">List of projects</caption>
             <thead className="border-b border-border bg-page text-xs uppercase tracking-wide text-muted">
               <tr>
@@ -104,10 +104,7 @@ export default function ProjectsPage() {
               {projects.map((project) => (
                 <tr key={project.id} className="hover:bg-page">
                   <td className="px-4 py-3">
-                    <Link
-                      href={`/projects/${project.id}`}
-                      className="font-medium text-heading hover:text-primary hover:underline"
-                    >
+                    <Link href={`/projects/${project.id}`} className="rowlink">
                       {project.name}
                     </Link>
                     {/* On phones the Created column is hidden, so show it under the name */}
@@ -120,14 +117,14 @@ export default function ProjectsPage() {
                       {project.description || "No description"}
                     </p>
                   </td>
-                  <td className="hidden whitespace-nowrap px-4 py-3 text-muted md:table-cell">
+                  <td className="hidden whitespace-nowrap text-muted md:table-cell">
                     {project.created?.human}
                   </td>
                   <td className="px-4 py-3">
                     <div className="flex justify-end gap-2">
                       <Link
                         href={`/projects/${project.id}/edit`}
-                        className="rounded-lg px-3 py-1.5 font-medium text-primary hover:bg-sky-50"
+                        className="action-link"
                         aria-label={`Edit ${project.name}`}
                       >
                         Edit
@@ -136,7 +133,7 @@ export default function ProjectsPage() {
                         type="button"
                         onClick={() => handleDelete(project)}
                         disabled={deletingId === project.id}
-                        className="rounded-lg px-3 py-1.5 font-medium text-danger hover:bg-red-50 disabled:opacity-50"
+                        className="action-danger"
                         aria-label={`Delete ${project.name}`}
                       >
                         {deletingId === project.id ? "Deleting..." : "Delete"}

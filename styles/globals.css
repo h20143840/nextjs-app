@@ -61,6 +61,112 @@
   .alert-success {
     @apply mb-4 rounded-lg border border-green-200 bg-green-50 px-4 py-3 text-sm text-green-700;
   }
+
+  .page-header {
+    @apply mb-6 flex flex-wrap items-center justify-between gap-4;
+  }
+
+  .back-link {
+    @apply text-sm text-primary hover:underline;
+  }
+
+  .link {
+    @apply text-primary hover:underline;
+  }
+
+  .loading-text {
+    @apply text-muted;
+  }
+
+  .empty-state {
+    @apply rounded-xl border border-border bg-surface p-6 text-center shadow-sm;
+  }
+
+  .description {
+    @apply whitespace-pre-line text-body;
+  }
+
+  /* ---------- Details list (label/value pairs) ---------- */
+  .details {
+    @apply mt-6 grid gap-4 border-t border-border pt-4 text-sm sm:grid-cols-2;
+  }
+
+  .details dt {
+    @apply text-muted;
+  }
+
+  .details dd {
+    @apply font-medium text-heading;
+  }
+
+  /* ---------- Tables ---------- */
+  .table-wrap {
+    @apply overflow-x-auto rounded-xl border border-border bg-surface shadow-sm;
+  }
+
+  .data-table {
+    @apply w-full text-left text-sm;
+  }
+
+  .data-table thead {
+    @apply border-b border-border bg-page text-xs uppercase tracking-wide text-muted;
+  }
+
+  .data-table th,
+  .data-table td {
+    @apply px-4 py-3;
+  }
+
+  .data-table tbody tr {
+    @apply border-t border-border hover:bg-page;
+  }
+
+  .row-link {
+    @apply font-medium text-heading hover:text-primary hover:underline;
+  }
+
+  .action-link {
+    @apply rounded-lg px-3 py-1.5 font-medium text-primary hover:bg-sky-50;
+  }
+
+  .action-danger {
+    @apply rounded-lg px-3 py-1.5 font-medium text-danger hover:bg-red-50 disabled:opacity-50;
+  }
+
+  /* ---------- Status badges ---------- */
+  .badge {
+    @apply inline-block whitespace-nowrap rounded-full px-2.5 py-0.5 text-xs font-medium;
+  }
+
+  .badge-todo {
+    @apply bg-slate-100 text-slate-700;
+  }
+
+  .badge-in_progress {
+    @apply bg-sky-100 text-sky-800;
+  }
+
+  .badge-done {
+    @apply bg-green-100 text-green-800;
+  }
+
+  .overdue {
+    @apply font-medium text-danger;
+  }
+
+  /* ---------- Sidebar ---------- */
+  .sidebar-link {
+    @apply block rounded-lg border-l-4 border-transparent px-3 py-3 text-sidebar-text hover:bg-sidebar-hover hover:text-white md:py-2;
+  }
+
+  /* Styles the current page automatically, using the aria-current attribute */
+  .sidebar-link[aria-current="page"] {
+    @apply border-accent bg-sidebar-hover font-semibold text-accent;
+  }
+
+  .sidebar-link-locked {
+    @apply flex cursor-not-allowed items-center justify-between rounded-lg border-l-4 border-transparent px-3 py-3 text-slate-500 md:py-2;
+  }
 }
 
 @layer base {
