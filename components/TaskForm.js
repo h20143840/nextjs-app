@@ -1,0 +1,254 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import Link from "next/link";
+import { api, toList, firstErrors } from "@/lib/api";
+import { STATUS_OPTIONS } from "@/lib/taskStatus";
+
+const EMPTY_TASK = {
+  project_id: "",
+  name: "",
+  description: "",
+  status: "todo",
+  due_date: "",
+  assigned_to: "",
+};
+
+// Label + input + error message, so each field isn't repeated in full
+function Field({ id, label, required, error, children }) {
+  return (
+    <div>
+      <label htmlFor={id} className="label">
+        {label}
+        {required ? <span className="text-danger"> *</span> : null}
+      </label>
+      {children}
+      {error ? (
+        <p id={`${id}-error`} className="error-text">
+          {error}
+        </p>
+      ) : null}
+    </div>
+  );
+}
+
+export default function TaskForm({
+  initialValues = EMPTY_TASK,
+  onSubmit,
+  submitLabel,
+  cancelHref,
+}) {
+  const [form, setForm] = useState(initialValues);
+  const [errors, setErrors] = useState({});
+  const [message, setMessage] = useState("");
+  const [submitting, setSubmitting] = useState(false);
+
+  // Dropdown options from the API
+  const [projects, setProjects] = useState([]);
+  const [users, setUsers] = useState([]);
+  const [optionsError, setOptionsError] = useState("");
+
+  useEffect(() => {
+    let ignore = false;
+
+    async function loadOptions() {
+      try {
+        // Run both requests at the same time
+        const [projectsJson, usersJson] = await Promise.all([
+          api.get("/projects"),
+          api.get("/users"),
+        ]);
+        if (!ignore) {
+          setProjects(toList(projectsJson));
+          setUsers(toList(usersJson));
+        }
+      } catch (err) {
+        if (!ignore)
+          setOptionsError(`Could not load projects and users: ${err.message}`);
+      }
+    }
+
+    loadOptions();
+    return () => {
+      ignore = true;
+    };
+  }, []);
+
+  function handleChange(e) {
+    const { name, value } = e.target;
+    setForm({ ...form, [name]: value });
+    setErrors({ ...errors, [name]: undefined });
+  }
+
+  // Accessibility attributes for a field, based on whether it has an error
+  function a11y(field) {
+    return {
+      "aria-invalid": errors[field] ? "true" : "false",
+      "aria-describedby": errors[field] ? `${field}-error` : undefined,
+    };
+  }
+
+  function validate() {
+    const newErrors = {};
+    if (!form.project_id) newErrors.project_id = "Choose a project.";
+    if (!form.name.trim()) {
+      newErrors.name = "Task name is required.";
+    } else if (form.name.trim().length > 255) {
+      newErrors.name = "Task name must be 255 characters or fewer.";
+    }
+    if (!form.status) newErrors.status = "Choose a status.";
+    return newErrors;
+  }
+
+  async function handleSubmit(e) {
+    e.preventDefault();
+    setMessage("");
+
+    const newErrors = validate();
+    setErrors(newErrors);
+    if (Object.keys(newErrors).length > 0) {
+      setMessage("Please fix the errors below.");
+      return;
+    }
+
+    setSubmitting(true);
+    try {
+      await onSubmit({
+        project_id: form.project_id,
+        name: form.name.trim(),
+        description: form.description.trim(),
+        status: form.status,
+        due_date: form.due_date || null, // empty -> null (no due date)
+        assigned_to: form.assigned_to || null, // empty -> null (unassigned)
+      });
+    } catch (err) {
+      if (err.status === 422) {
+        setErrors(firstErrors(err.errors));
+        setMessage("Please fix the errors below.");
+      } else {
+        setMessage(err.message);
+      }
+      setSubmitting(false);
+    }
+  }
+
+  return (
+    <form onSubmit={handleSubmit} noValidate className="card space-y-5">
+      {message ? (
+        <p className="alert-error" role="alert">
+          {message}
+        </p>
+      ) : null}
+      {optionsError ? (
+        <p className="alert-error" role="alert">
+          {optionsError}
+        </p>
+      ) : null}
+
+      <Field id="name" label="Task name" required error={errors.name}>
+        <input
+          id="name"
+          name="name"
+          type="text"
+          className="input"
+          value={form.name}
+          onChange={handleChange}
+          {...a11y("name")}
+        />
+      </Field>
+
+      <Field id="description" label="Description" error={errors.description}>
+        <textarea
+          id="description"
+          name="description"
+          rows={4}
+          className="input"
+          value={form.description}
+          onChange={handleChange}
+          {...a11y("description")}
+        />
+      </Field>
+
+      <div className="grid gap-5 sm:grid-cols-2">
+        <Field
+          id="project_id"
+          label="Project"
+          required
+          error={errors.project_id}
+        >
+          <select
+            id="project_id"
+            name="project_id"
+            className="input"
+            value={form.project_id}
+            onChange={handleChange}
+            {...a11y("project_id")}
+          >
+            <option value="">Select a project...</option>
+            {projects.map((project) => (
+              <option key={project.id} value={project.id}>
+                {project.name}
+              </option>
+            ))}
+          </select>
+        </Field>
+
+        <Field id="status" label="Status" required error={errors.status}>
+          <select
+            id="status"
+            name="status"
+            className="input"
+            value={form.status}
+            onChange={handleChange}
+            {...a11y("status")}
+          >
+            {STATUS_OPTIONS.map((option) => (
+              <option key={option.value} value={option.value}>
+                {option.label}
+              </option>
+            ))}
+          </select>
+        </Field>
+
+        <Field id="assigned_to" label="Assigned to" error={errors.assigned_to}>
+          <select
+            id="assigned_to"
+            name="assigned_to"
+            className="input"
+            value={form.assigned_to}
+            onChange={handleChange}
+            {...a11y("assigned_to")}
+          >
+            <option value="">Unassigned</option>
+            {users.map((user) => (
+              <option key={user.id} value={user.id}>
+                {user.name}
+              </option>
+            ))}
+          </select>
+        </Field>
+
+        <Field id="due_date" label="Due date" error={errors.due_date}>
+          <input
+            id="due_date"
+            name="due_date"
+            type="date"
+            className="input"
+            value={form.due_date}
+            onChange={handleChange}
+            {...a11y("due_date")}
+          />
+        </Field>
+      </div>
+
+      <div className="flex flex-wrap gap-3">
+        <button type="submit" className="btn-primary" disabled={submitting}>
+          {submitting ? "Saving..." : submitLabel}
+        </button>
+        <Link href={cancelHref} className="btn-secondary">
+          Cancel
+        </Link>
+      </div>
+    </form>
+  );
+}

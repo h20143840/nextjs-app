@@ -124,12 +124,6 @@ export default function ProjectDetailPage() {
               {project.created?.human}
             </dd>
           </div>
-          <div>
-            <dt className="text-muted">Workspace</dt>
-            <dd className="font-medium text-heading">
-              {project.workspace?.name ?? "Unknown"}
-            </dd>
-          </div>
         </dl>
       </section>
 
