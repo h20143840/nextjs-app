@@ -1,1 +1,56 @@
 @import "tailwindcss";
+
+@theme inline {
+  --color-primary: var(--color-sky-600);
+  --color-primary-hover: var(--color-sky-500);
+  --color-accent: var(--color-sky-400);
+
+  --color-page: var(--color-slate-50);
+  --color-surface: var(--color-white);
+  --color-border: var(--color-slate-200);
+
+  --color-heading: var(--color-slate-900);
+  --color-body: var(--color-slate-800);
+  --color-muted: var(--color-slate-600);
+
+  --color-sidebar: var(--color-slate-900);
+  --color-sidebar-hover: var(--color-slate-800);
+  --color-sidebar-text: var(--color-slate-300);
+
+  --color-danger: var(--color-red-600);
+  --color-danger-hover: var(--color-red-500);
+}
+
+@layer components {
+  .card {
+    @apply rounded-xl border border-border bg-surface p-6 shadow-sm;
+  }
+
+  .page-title {
+    @apply mb-6 text-2xl font-bold text-heading sm:text-3xl;
+  }
+
+  .btn-primary {
+    @apply inline-block rounded-lg bg-primary px-4 py-2 font-medium text-white hover:bg-primary-hover disabled:opacity-50;
+  }
+
+  .btn-secondary {
+    @apply inline-block rounded-lg border border-border bg-surface px-4 py-2 font-medium text-body hover:bg-page;
+  }
+
+  .btn-danger {
+    @apply inline-block rounded-lg bg-danger px-4 py-2 font-medium text-white hover:bg-danger-hover;
+  }
+
+  .label {
+    @apply mb-1 block text-sm font-medium text-heading;
+  }
+
+  .input {
+    @apply w-full rounded-lg border border-border bg-surface px-3 py-2 focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/40;
+  }
+
+  .error-text {
+    @apply mt-1 text-sm text-danger;
+  }
+}

@@ -21,17 +21,14 @@ const sections = [
 export default function HomePage() {
   return (
     <div className="space-y-10">
-      <section className="flex flex-col items-center gap-6 rounded-xl border border-slate-200 bg-white p-8 text-center shadow-sm sm:p-12">
-        <h1 className="text-3xl font-bold text-slate-900 sm:text-4xl">
-          Welcome to My<span className="text-sky-500">JamJar</span>
+      <section className="card flex flex-col items-center gap-6 text-center sm:p-12">
+        <h1 className="text-3xl font-bold text-heading sm:text-4xl">
+          Welcome to Project<span className="text-primary">Hub</span>
         </h1>
-        <p className="max-w-xl text-slate-600">
+        <p className="max-w-xl text-muted">
           Keep track of projects, tasks, milestones and comments.
         </p>
-        <Link
-          href="/login"
-          className="rounded-lg bg-sky-600 px-5 py-2.5 font-medium text-white hover:bg-sky-500"
-        >
+        <Link href="/login" className="btn-primary">
           Log in to get started
         </Link>
       </section>
@@ -41,12 +38,12 @@ export default function HomePage() {
           <Link
             key={s.href}
             href={s.href}
-            className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm transition hover:border-sky-400 hover:shadow-md"
+            className="card transition hover:border-accent hover:shadow-md"
           >
-            <h2 className="mb-2 text-xl font-semibold text-slate-900">
+            <h2 className="mb-2 text-xl font-semibold text-heading">
               {s.title}
             </h2>
-            <p className="text-slate-600">{s.text}</p>
+            <p className="text-muted">{s.text}</p>
           </Link>
         ))}
       </section>
