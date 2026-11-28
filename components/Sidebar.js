@@ -7,7 +7,7 @@ import { logout } from "@/lib/api";
 import { useIsLoggedIn } from "@/lib/useAuth";
 
 const links = [
-  { href: "/", label: "Home", public: true },
+  { href: "/", label: "Dashboard", public: true },
   { href: "/projects", label: "Projects" },
   { href: "/tasks", label: "Tasks" },
   { href: "/users", label: "Users" },
@@ -19,8 +19,6 @@ export default function Sidebar() {
   const isLoggedIn = useIsLoggedIn();
   const [menuOpen, setMenuOpen] = useState(false);
   const [loggingOut, setLoggingOut] = useState(false);
-
-  const visibleLinks = isLoggedIn ? links : links.filter((link) => link.public);
 
   function isActive(href) {
     return href === "/" ? pathname === "/" : pathname.startsWith(href);
@@ -114,22 +112,36 @@ export default function Sidebar() {
 
         <nav aria-label="Main" className="flex-1">
           <ul className="space-y-1">
-            {visibleLinks.map((link) => {
+            {links.map((link) => {
               const active = isActive(link.href);
+              const allowed = isLoggedIn || link.public;
+
               return (
                 <li key={link.href}>
-                  <Link
-                    href={link.href}
-                    onClick={closeMenu}
-                    aria-current={active ? "page" : undefined}
-                    className={`block rounded-lg border-l-4 px-3 py-3 md:py-2 ${
-                      active
-                        ? "border-accent bg-sidebar-hover font-semibold text-accent"
-                        : "border-transparent text-sidebar-text hover:bg-sidebar-hover hover:text-white"
-                    }`}
-                  >
-                    {link.label}
-                  </Link>
+                  {allowed ? (
+                    <Link
+                      href={link.href}
+                      onClick={closeMenu}
+                      aria-current={active ? "page" : undefined}
+                      className={`block rounded-lg border-l-4 px-3 py-3 md:py-2 ${
+                        active
+                          ? "border-accent bg-sidebar-hover font-semibold text-accent"
+                          : "border-transparent text-sidebar-text hover:bg-sidebar-hover hover:text-white"
+                      }`}
+                    >
+                      {link.label}
+                    </Link>
+                  ) : (
+                    <span
+                      aria-disabled="true"
+                      title="Log in to access"
+                      className="flex cursor-not-allowed items-center justify-between rounded-lg border-l-4 border-transparent px-3 py-3 text-slate-500 md:py-2"
+                    >
+                      {link.label}
+                      <span className="text-xs" aria-hidden="true"></span>
+                      <span className="sr-only">(log in to access)</span>
+                    </span>
+                  )}
                 </li>
               );
             })}
