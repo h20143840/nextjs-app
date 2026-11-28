@@ -38,7 +38,7 @@ export default function HomePage() {
           <Link
             key={s.href}
             href={s.href}
-            className="card transition hover:border-accent hover:shadow-md"
+            className="card motion-safe:transition hover:border-accent hover:shadow-md"
           >
             <h2 className="mb-2 text-xl font-semibold text-heading">
               {s.title}

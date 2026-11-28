@@ -1,8 +1,8 @@
 @import "tailwindcss";
 
 @theme inline {
-  --color-primary: var(--color-sky-600);
-  --color-primary-hover: var(--color-sky-500);
+  --color-primary: var(--color-sky-700);
+  --color-primary-hover: var(--color-sky-600);
   --color-accent: var(--color-sky-400);
 
   --color-page: var(--color-slate-50);
@@ -52,5 +52,11 @@
 
   .error-text {
     @apply mt-1 text-sm text-danger;
+  }
+}
+
+@layer base {
+  :focus-visible {
+    @apply outline-2 outline-offset-2 outline-accent;
   }
 }
