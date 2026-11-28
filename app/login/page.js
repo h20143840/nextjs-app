@@ -49,15 +49,8 @@ export default function LoginPage() {
       await login(form.email.trim(), form.password);
       router.push("/");
     } catch (err) {
-      if (err.status === 422) {
-        // Laravel validation errors: { errors: { email: ["..."], password: ["..."] } }
-        setErrors({
-          email: err.errors.email?.[0],
-          password: err.errors.password?.[0],
-        });
-        setMessage(err.message);
-      } else if (err.status === 401) {
-        setMessage("Email or password is incorrect.");
+      if (err.status === 401 || err.status === 422) {
+        setMessage(err.message || "Email or password is incorrect.");
       } else {
         setMessage(err.message);
       }
