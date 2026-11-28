@@ -72,10 +72,7 @@ export default function LoginPage() {
       <h1 className="page-title">Log in</h1>
 
       {message ? (
-        <p
-          role="alert"
-          className="mb-4 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-danger"
-        >
+        <p role="alert" className="alert-error">
           {message}
         </p>
       ) : null}
