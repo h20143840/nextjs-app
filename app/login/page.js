@@ -1,3 +1,145 @@
-export default function ProjectsPage() {
-  return <h1 className="text-2xl font-bold">Projects</h1>;
+"use client";
+
+import { useState } from "react";
+import { useRouter } from "next/navigation";
+import Link from "next/link";
+import { login } from "@/lib/api";
+import { useIsLoggedIn } from "@/lib/useAuth";
+
+export default function LoginPage() {
+  const router = useRouter();
+  const isLoggedIn = useIsLoggedIn();
+
+  const [form, setForm] = useState({ email: "", password: "" });
+  const [errors, setErrors] = useState({});
+  const [message, setMessage] = useState("");
+  const [submitting, setSubmitting] = useState(false);
+
+  // Update the field being typed in, and clear its error
+  function handleChange(e) {
+    const { name, value } = e.target;
+    setForm({ ...form, [name]: value });
+    setErrors({ ...errors, [name]: undefined });
+  }
+
+  // Check the form before sending it to the API
+  function validate() {
+    const newErrors = {};
+    if (!form.email.trim()) {
+      newErrors.email = "Email is required.";
+    } else if (!/^\S+@\S+\.\S+$/.test(form.email.trim())) {
+      newErrors.email = "Enter a valid email address.";
+    }
+    if (!form.password) {
+      newErrors.password = "Password is required.";
+    }
+    return newErrors;
+  }
+
+  async function handleSubmit(e) {
+    e.preventDefault(); // stop the browser reloading the page
+    setMessage("");
+
+    const newErrors = validate();
+    setErrors(newErrors);
+    if (Object.keys(newErrors).length > 0) return;
+
+    setSubmitting(true);
+    try {
+      await login(form.email.trim(), form.password);
+      router.push("/");
+    } catch (err) {
+      if (err.status === 422) {
+        // Laravel validation errors: { errors: { email: ["..."], password: ["..."] } }
+        setErrors({
+          email: err.errors.email?.[0],
+          password: err.errors.password?.[0],
+        });
+        setMessage(err.message);
+      } else if (err.status === 401) {
+        setMessage("Email or password is incorrect.");
+      } else {
+        setMessage(err.message);
+      }
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  // Ternary: already logged in? Show a message instead of the form.
+  return isLoggedIn ? (
+    <div className="card mx-auto max-w-md text-center">
+      <h1 className="page-title">You are logged in</h1>
+      <Link href="/" className="btn-primary">
+        Go to home
+      </Link>
+    </div>
+  ) : (
+    <div className="card mx-auto max-w-md">
+      <h1 className="page-title">Log in</h1>
+
+      {message ? (
+        <p
+          role="alert"
+          className="mb-4 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-danger"
+        >
+          {message}
+        </p>
+      ) : null}
+
+      <form onSubmit={handleSubmit} noValidate className="space-y-4">
+        <div>
+          <label htmlFor="email" className="label">
+            Email
+          </label>
+          <input
+            id="email"
+            name="email"
+            type="email"
+            autoComplete="email"
+            className="input"
+            value={form.email}
+            onChange={handleChange}
+            aria-invalid={errors.email ? "true" : "false"}
+            aria-describedby={errors.email ? "email-error" : undefined}
+          />
+          {errors.email ? (
+            <p id="email-error" className="error-text">
+              {errors.email}
+            </p>
+          ) : null}
+        </div>
+
+        <div>
+          <label htmlFor="password" className="label">
+            Password
+          </label>
+          <input
+            id="password"
+            name="password"
+            type="password"
+            autoComplete="current-password"
+            className="input"
+            value={form.password}
+            onChange={handleChange}
+            aria-invalid={errors.password ? "true" : "false"}
+            aria-describedby={errors.password ? "password-error" : undefined}
+          />
+          {errors.password ? (
+            <p id="password-error" className="error-text">
+              {errors.password}
+            </p>
+          ) : null}
+        </div>
+
+        <button
+          type="submit"
+          className="btn-primary w-full"
+          disabled={submitting}
+        >
+          {submitting ? "Logging in..." : "Log in"}
+        </button>
+      </form>
+    </div>
+  );
 }
