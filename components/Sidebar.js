@@ -1,10 +1,13 @@
 "use client";
 
+import { useState } from "react";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
+import { logout } from "@/lib/api";
+import { useIsLoggedIn } from "@/lib/useAuth";
 
 const links = [
-  { href: "/", label: "Home" },
+  { href: "/", label: "Home", public: true },
   { href: "/projects", label: "Projects" },
   { href: "/tasks", label: "Tasks" },
   { href: "/users", label: "Users" },
@@ -12,9 +15,22 @@ const links = [
 
 export default function Sidebar() {
   const pathname = usePathname();
+  const router = useRouter();
+  const isLoggedIn = useIsLoggedIn();
+  const [loggingOut, setLoggingOut] = useState(false);
+
+  // Ternary: logged in = all links, logged out = public links only
+  const visibleLinks = isLoggedIn ? links : links.filter((link) => link.public);
 
   function isActive(href) {
     return href === "/" ? pathname === "/" : pathname.startsWith(href);
+  }
+
+  async function handleLogout() {
+    setLoggingOut(true);
+    await logout();
+    setLoggingOut(false);
+    router.push("/login");
   }
 
   return (
@@ -28,7 +44,7 @@ export default function Sidebar() {
 
       <nav aria-label="Main" className="flex-1">
         <ul className="space-y-1">
-          {links.map((link) => {
+          {visibleLinks.map((link) => {
             const active = isActive(link.href);
             return (
               <li key={link.href}>
@@ -49,12 +65,24 @@ export default function Sidebar() {
         </ul>
       </nav>
 
-      <Link
-        href="/login"
-        className="btn-primary py-3 text-center text-sm md:py-2 md:text-base"
-      >
-        Login
-      </Link>
+      {/* Ternary: Logout button when logged in, Login link when not */}
+      {isLoggedIn ? (
+        <button
+          type="button"
+          onClick={handleLogout}
+          disabled={loggingOut}
+          className="btn-primary py-3 text-center text-sm md:py-2 md:text-base"
+        >
+          {loggingOut ? "Logging out..." : "Logout"}
+        </button>
+      ) : (
+        <Link
+          href="/login"
+          className="btn-primary py-3 text-center text-sm md:py-2 md:text-base"
+        >
+          Login
+        </Link>
+      )}
     </aside>
   );
 }
