@@ -13,7 +13,10 @@ import Modal from "@/components/Modal";
 import Breadcrumbs from "@/components/Breadcrumbs";
 import { Loader2, Pencil, Trash2 } from "lucide-react";
 import { useConfirm } from "@/lib/useConfirm";
-import TaskForm, { taskToFormValues } from "@/components/TaskForm";
+import TaskForm, {
+  applyTaskUpdate,
+  taskToFormValues,
+} from "@/components/TaskForm";
 
 // Shared by /tasks/[id] and /tasks/[id]/edit.
 // The edit popup is open whenever the URL ends in /edit.
@@ -28,7 +31,6 @@ export default function TaskDetail() {
   const [deleting, setDeleting] = useState(false);
   const [deleteError, setDeleteError] = useState("");
   const [notice, setNotice] = useState("");
-  const [reloadKey, setReloadKey] = useState(0); // bump to refetch
 
   // The URL is the "state" for the popup
   const editOpen = pathname.endsWith("/edit");
@@ -58,7 +60,7 @@ export default function TaskDetail() {
     return () => {
       ignore = true;
     };
-  }, [id, reloadKey]);
+  }, [id]);
 
   function openEdit() {
     setNotice("");
@@ -98,11 +100,13 @@ export default function TaskDetail() {
   }
 
   // If this throws (e.g. 422), TaskForm shows the errors and the popup stays open
-  async function handleUpdate(values) {
+  async function handleUpdate(values, chosen) {
     await api.put(`/tasks/${id}`, values);
+    // The API saves in the background (202), so a refetch now would bring back
+    // the OLD task. Show the new values ourselves; `chosen` has the project/user names.
+    setTask((prev) => applyTaskUpdate(prev, values, chosen));
     closeEdit();
     setNotice("Task updated.");
-    setReloadKey((key) => key + 1);
   }
 
   if (loading) {

@@ -6,7 +6,10 @@ import { api, toList } from "@/lib/api";
 import { formatDate, isOverdue } from "@/lib/format";
 import StatusBadge from "@/components/StatusBadge";
 import Modal from "@/components/Modal";
-import TaskForm, { taskToFormValues } from "@/components/TaskForm";
+import TaskForm, {
+  applyTaskUpdate,
+  taskToFormValues,
+} from "@/components/TaskForm";
 import { useRowLink } from "@/lib/useRowLink";
 import { Loader2, Pencil, Trash2 } from "lucide-react";
 import { useConfirm } from "@/lib/useConfirm";
@@ -21,7 +24,6 @@ export default function TasksPage() {
   // Edit popup: null = closed, otherwise the task being edited
   const [editing, setEditing] = useState(null);
   const [notice, setNotice] = useState("");
-  const [reloadKey, setReloadKey] = useState(0); // bump to refetch the list
   const handleRowClick = useRowLink();
   const [confirm, confirmDialog] = useConfirm();
 
@@ -81,7 +83,7 @@ export default function TasksPage() {
     return () => {
       ignore = true;
     };
-  }, [reloadKey]);
+  }, []);
 
   async function handleDelete(task) {
     const confirmed = await confirm({
@@ -110,12 +112,17 @@ export default function TasksPage() {
   }
 
   // If this throws (e.g. 422), TaskForm shows the errors and the popup stays open
-  async function handleUpdate(values) {
+  async function handleUpdate(values, chosen) {
     await api.put(`/tasks/${editing.id}`, values);
+    // The API saves in the background (202), so a refetch now would bring back
+    // the OLD task. Update the row ourselves; `chosen` has the project/user names.
+    setTasks((prev) =>
+      prev.map((t) =>
+        t.id === editing.id ? applyTaskUpdate(t, values, chosen) : t,
+      ),
+    );
     setEditing(null);
     setNotice(`"${values.name}" was updated.`);
-    // Refetch: the row shows project/assignee names, which only the API knows
-    setReloadKey((key) => key + 1);
   }
 
   return (

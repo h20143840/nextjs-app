@@ -24,7 +24,6 @@ export default function ProjectDetail() {
   const [deleting, setDeleting] = useState(false);
   const [deleteError, setDeleteError] = useState("");
   const [notice, setNotice] = useState("");
-  const [reloadKey, setReloadKey] = useState(0); // bump to refetch
 
   // The URL is the "state" for the popup
   const editOpen = pathname.endsWith("/edit");
@@ -56,7 +55,7 @@ export default function ProjectDetail() {
     return () => {
       ignore = true;
     };
-  }, [id, reloadKey]);
+  }, [id]);
 
   function openEdit() {
     setNotice("");
@@ -98,9 +97,11 @@ export default function ProjectDetail() {
   // If this throws (e.g. 422), ProjectForm shows the errors and the popup stays open
   async function handleUpdate(values) {
     await api.put(`/projects/${id}`, values);
+    // The API saves in the background (202), so a refetch now would bring back
+    // the OLD values. We know the new values, so show them ourselves.
+    setProject((prev) => ({ ...prev, ...values }));
     closeEdit();
     setNotice("Project updated.");
-    setReloadKey((key) => key + 1);
   }
 
   if (loading) {

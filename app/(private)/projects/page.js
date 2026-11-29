@@ -19,7 +19,6 @@ export default function ProjectsPage() {
   // Edit popup: null = closed, otherwise the project being edited
   const [editing, setEditing] = useState(null);
   const [notice, setNotice] = useState("");
-  const [reloadKey, setReloadKey] = useState(0); // bump to refetch the list
   const handleRowClick = useRowLink();
   const [confirm, confirmDialog] = useConfirm();
 
@@ -74,7 +73,7 @@ export default function ProjectsPage() {
     return () => {
       ignore = true;
     };
-  }, [reloadKey]);
+  }, []);
 
   async function handleDelete(project) {
     const confirmed = await confirm({
@@ -89,6 +88,7 @@ export default function ProjectsPage() {
     try {
       await api.delete(`/projects/${project.id}`);
       // Remove it from the table without reloading the whole list
+      // Functional update: start from the current list, not the one from before the popup
       setProjects((prev) => prev.filter((p) => p.id !== project.id));
     } catch (err) {
       setDeleteError(err.message);
@@ -106,10 +106,13 @@ export default function ProjectsPage() {
   // and the popup stays open
   async function handleUpdate(values) {
     await api.put(`/projects/${editing.id}`, values);
+    // The API saves in the background (202), so a refetch now would bring back
+    // the OLD values. We know the new values, so update the row ourselves.
+    setProjects((prev) =>
+      prev.map((p) => (p.id === editing.id ? { ...p, ...values } : p)),
+    );
     setEditing(null);
     setNotice(`"${values.name}" was updated.`);
-    // API only returns { message }, so fetch the list again
-    setReloadKey((key) => key + 1);
   }
 
   return (
@@ -247,6 +250,7 @@ export default function ProjectsPage() {
           />
         ) : null}
       </Modal>
+
       {confirmDialog}
     </div>
   );

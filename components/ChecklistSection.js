@@ -67,6 +67,18 @@ export default function ChecklistSection({ taskId }) {
 
   const [confirm, confirmDialog] = useConfirm();
 
+  // Scroll to the newest item when one is added (same as the comments panel)
+  const listRef = useRef(null);
+  const lastCountRef = useRef(0);
+  const rowCount = items.length + pending.length;
+  useEffect(() => {
+    const list = listRef.current;
+    if (list && rowCount > lastCountRef.current) {
+      list.scrollTop = list.scrollHeight;
+    }
+    lastCountRef.current = rowCount;
+  }, [rowCount]);
+
   useEffect(() => {
     aliveRef.current = true;
     return () => {
@@ -418,7 +430,13 @@ export default function ChecklistSection({ taskId }) {
             No checklist items yet. Add the first one below.
           </p>
         ) : (
-          <ul className="divide-y divide-border">
+          // About 8 rows, then the list scrolls; the add box stays visible below
+          <ul
+            ref={listRef}
+            tabIndex={0}
+            aria-label="Checklist items"
+            className="max-h-[18rem] divide-y divide-border overflow-y-auto"
+          >
             {items.map((item) => {
               const done = Boolean(item.completed);
               const busy = busyId === item.id;
@@ -605,7 +623,7 @@ export default function ChecklistSection({ taskId }) {
               value={newLabel}
               onChange={(event) => setNewLabel(event.target.value)}
               onKeyDown={handleKeyDown}
-              placeholder="Checklist item"
+              placeholder="Write tests; Fix login bug"
               aria-invalid={addError ? "true" : "false"}
               aria-describedby={
                 addError

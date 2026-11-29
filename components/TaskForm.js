@@ -28,6 +28,31 @@ export function taskToFormValues(task) {
   };
 }
 
+// After a successful PUT, build the updated task for the screen ourselves.
+// The API saves in the background (202), so fetching straight away would
+// return the OLD task. `chosen` holds the project/user objects picked in the
+// form, so the page can show their names without asking the API.
+export function applyTaskUpdate(task, values, chosen = {}) {
+  return {
+    ...task,
+    name: values.name,
+    description: values.description,
+    status: values.status,
+    due_date: values.due_date,
+    project_id: values.project_id,
+    project: chosen.project
+      ? { ...task.project, id: chosen.project.id, name: chosen.project.name }
+      : task.project,
+    assigned_to: chosen.assignee
+      ? {
+          id: chosen.assignee.id,
+          name: chosen.assignee.name,
+          email: chosen.assignee.email,
+        }
+      : null,
+  };
+}
+
 // Label + input + error message, so each field isn't repeated in full
 function Field({ id, label, required, error, children }) {
   return (
@@ -132,14 +157,21 @@ export default function TaskForm({
 
     setSubmitting(true);
     try {
-      await onSubmit({
-        project_id: form.project_id,
-        name: form.name.trim(),
-        description: form.description.trim(),
-        status: form.status,
-        due_date: form.due_date || null, // empty -> null (no due date)
-        assigned_to: form.assigned_to || null, // empty -> null (unassigned)
-      });
+      await onSubmit(
+        {
+          project_id: form.project_id,
+          name: form.name.trim(),
+          description: form.description.trim(),
+          status: form.status,
+          due_date: form.due_date || null, // empty -> null (no due date)
+          assigned_to: form.assigned_to || null, // empty -> null (unassigned)
+        },
+        // Extra info for the page: the chosen project and user objects
+        {
+          project: projects.find((p) => p.id === form.project_id) ?? null,
+          assignee: users.find((u) => u.id === form.assigned_to) ?? null,
+        },
+      );
     } catch (err) {
       if (err.status === 422) {
         setErrors(firstErrors(err.errors));
