@@ -134,9 +134,7 @@ export default function Sidebar() {
                       className="sidebar-link-locked"
                     >
                       {link.label}
-                      <span className="text-xs" aria-hidden="true">
-                        🔒
-                      </span>
+
                       <span className="sr-only">(log in to access)</span>
                     </span>
                   )}

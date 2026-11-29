@@ -7,6 +7,7 @@ import { api, toItem } from "@/lib/api";
 import { formatDate, isOverdue } from "@/lib/format";
 import { usePageTitle } from "@/lib/usePageTitle";
 import StatusBadge from "@/components/StatusBadge";
+import ChecklistSection from "@/components/ChecklistSection";
 
 export default function TaskDetailPage() {
   const { id } = useParams();
@@ -168,7 +169,7 @@ export default function TaskDetailPage() {
         ) : null}
       </section>
 
-      {/* Step 7: ChecklistSection and CommentSection go here */}
+      <ChecklistSection taskId={id} />
     </div>
   );
 }
