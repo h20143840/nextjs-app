@@ -173,4 +173,8 @@
   :focus-visible {
     @apply outline-2 outline-offset-2 outline-accent;
   }
+
+  body:has(dialog[open]) {
+    overflow: hidden;
+  }
 }

@@ -3,6 +3,8 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { api, toList } from "@/lib/api";
+import Modal from "@/components/Modal";
+import ProjectForm from "@/components/ProjectForm";
 
 export default function ProjectsPage() {
   const [projects, setProjects] = useState([]);
@@ -10,6 +12,11 @@ export default function ProjectsPage() {
   const [error, setError] = useState("");
   const [deletingId, setDeletingId] = useState(null);
   const [deleteError, setDeleteError] = useState("");
+
+  // Edit popup: null = closed, otherwise the project being edited
+  const [editing, setEditing] = useState(null);
+  const [notice, setNotice] = useState("");
+  const [reloadKey, setReloadKey] = useState(0); // bump to refetch the list
 
   useEffect(() => {
     let ignore = false;
@@ -29,7 +36,7 @@ export default function ProjectsPage() {
     return () => {
       ignore = true;
     };
-  }, []);
+  }, [reloadKey]);
 
   async function handleDelete(project) {
     const confirmed = window.confirm(
@@ -39,6 +46,7 @@ export default function ProjectsPage() {
 
     setDeletingId(project.id);
     setDeleteError("");
+    setNotice("");
     try {
       await api.delete(`/projects/${project.id}`);
       // Remove it from the table without reloading the whole list
@@ -50,6 +58,21 @@ export default function ProjectsPage() {
     }
   }
 
+  function openEdit(project) {
+    setNotice("");
+    setEditing(project);
+  }
+
+  // If this throws (e.g. 422), ProjectForm catches it and shows the errors,
+  // and the popup stays open
+  async function handleUpdate(values) {
+    await api.put(`/projects/${editing.id}`, values);
+    setEditing(null);
+    setNotice(`"${values.name}" was updated.`);
+    // API only returns { message }, so fetch the list again
+    setReloadKey((key) => key + 1);
+  }
+
   return (
     <div>
       <div className="page-header">
@@ -58,6 +81,12 @@ export default function ProjectsPage() {
           + New project
         </Link>
       </div>
+
+      {notice ? (
+        <p className="alert-success" role="status">
+          {notice}
+        </p>
+      ) : null}
 
       {deleteError ? (
         <p className="alert-error" role="alert">
@@ -104,7 +133,7 @@ export default function ProjectsPage() {
               {projects.map((project) => (
                 <tr key={project.id} className="hover:bg-page">
                   <td className="px-4 py-3">
-                    <Link href={`/projects/${project.id}`} className="rowlink">
+                    <Link href={`/projects/${project.id}`} className="row-link">
                       {project.name}
                     </Link>
                     {/* On phones the Created column is hidden, so show it under the name */}
@@ -117,18 +146,20 @@ export default function ProjectsPage() {
                       {project.description || "No description"}
                     </p>
                   </td>
-                  <td className="hidden whitespace-nowrap text-muted md:table-cell">
+                  <td className="hidden whitespace-nowrap px-4 py-3 text-muted md:table-cell">
                     {project.created?.human}
                   </td>
                   <td className="px-4 py-3">
                     <div className="flex justify-end gap-2">
-                      <Link
-                        href={`/projects/${project.id}/edit`}
+                      <button
+                        type="button"
+                        onClick={() => openEdit(project)}
                         className="action-link"
+                        aria-haspopup="dialog"
                         aria-label={`Edit ${project.name}`}
                       >
                         Edit
-                      </Link>
+                      </button>
                       <button
                         type="button"
                         onClick={() => handleDelete(project)}
@@ -146,6 +177,25 @@ export default function ProjectsPage() {
           </table>
         </div>
       )}
+
+      <Modal
+        open={editing !== null}
+        title="Edit project"
+        onClose={() => setEditing(null)}
+      >
+        {editing ? (
+          <ProjectForm
+            inModal
+            initialValues={{
+              name: editing.name ?? "",
+              description: editing.description ?? "",
+            }}
+            onSubmit={handleUpdate}
+            onCancel={() => setEditing(null)}
+            submitLabel="Save changes"
+          />
+        ) : null}
+      </Modal>
     </div>
   );
 }

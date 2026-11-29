@@ -5,6 +5,8 @@ import Link from "next/link";
 import { api, toList } from "@/lib/api";
 import { formatDate, isOverdue } from "@/lib/format";
 import StatusBadge from "@/components/StatusBadge";
+import Modal from "@/components/Modal";
+import TaskForm, { taskToFormValues } from "@/components/TaskForm";
 
 export default function TasksPage() {
   const [tasks, setTasks] = useState([]);
@@ -12,6 +14,11 @@ export default function TasksPage() {
   const [error, setError] = useState("");
   const [deletingId, setDeletingId] = useState(null);
   const [deleteError, setDeleteError] = useState("");
+
+  // Edit popup: null = closed, otherwise the task being edited
+  const [editing, setEditing] = useState(null);
+  const [notice, setNotice] = useState("");
+  const [reloadKey, setReloadKey] = useState(0); // bump to refetch the list
 
   useEffect(() => {
     let ignore = false;
@@ -31,7 +38,7 @@ export default function TasksPage() {
     return () => {
       ignore = true;
     };
-  }, []);
+  }, [reloadKey]);
 
   async function handleDelete(task) {
     const confirmed = window.confirm(
@@ -41,6 +48,7 @@ export default function TasksPage() {
 
     setDeletingId(task.id);
     setDeleteError("");
+    setNotice("");
     try {
       await api.delete(`/tasks/${task.id}`);
       setTasks(tasks.filter((t) => t.id !== task.id));
@@ -51,6 +59,20 @@ export default function TasksPage() {
     }
   }
 
+  function openEdit(task) {
+    setNotice("");
+    setEditing(task);
+  }
+
+  // If this throws (e.g. 422), TaskForm shows the errors and the popup stays open
+  async function handleUpdate(values) {
+    await api.put(`/tasks/${editing.id}`, values);
+    setEditing(null);
+    setNotice(`"${values.name}" was updated.`);
+    // Refetch: the row shows project/assignee names, which only the API knows
+    setReloadKey((key) => key + 1);
+  }
+
   return (
     <div>
       <div className="page-header">
@@ -59,6 +81,12 @@ export default function TasksPage() {
           + New task
         </Link>
       </div>
+
+      {notice ? (
+        <p className="alert-success" role="status">
+          {notice}
+        </p>
+      ) : null}
 
       {deleteError ? (
         <p className="alert-error" role="alert">
@@ -162,13 +190,15 @@ export default function TasksPage() {
                     </td>
                     <td className="px-4 py-3">
                       <div className="flex justify-end gap-2">
-                        <Link
-                          href={`/tasks/${task.id}/edit`}
+                        <button
+                          type="button"
+                          onClick={() => openEdit(task)}
                           className="action-link"
+                          aria-haspopup="dialog"
                           aria-label={`Edit ${task.name}`}
                         >
                           Edit
-                        </Link>
+                        </button>
                         <button
                           type="button"
                           onClick={() => handleDelete(task)}
@@ -187,6 +217,22 @@ export default function TasksPage() {
           </table>
         </div>
       )}
+
+      <Modal
+        open={editing !== null}
+        title="Edit task"
+        onClose={() => setEditing(null)}
+      >
+        {editing ? (
+          <TaskForm
+            inModal
+            initialValues={taskToFormValues(editing)}
+            onSubmit={handleUpdate}
+            onCancel={() => setEditing(null)}
+            submitLabel="Save changes"
+          />
+        ) : null}
+      </Modal>
     </div>
   );
 }

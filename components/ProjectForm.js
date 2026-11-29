@@ -3,11 +3,16 @@
 import { useState } from "react";
 import Link from "next/link";
 
+// Used on its own page (new/edit routes) and inside <Modal>.
+// Page:  pass cancelHref        -> Cancel is a link, form has its own card
+// Modal: pass inModal + onCancel -> Cancel is a button, no extra card
 export default function ProjectForm({
   initialValues = { name: "", description: "" },
   onSubmit,
   submitLabel,
   cancelHref,
+  onCancel,
+  inModal = false,
 }) {
   const [form, setForm] = useState(initialValues);
   const [errors, setErrors] = useState({});
@@ -62,7 +67,11 @@ export default function ProjectForm({
   }
 
   return (
-    <form onSubmit={handleSubmit} noValidate className="card space-y-5">
+    <form
+      onSubmit={handleSubmit}
+      noValidate
+      className={inModal ? "space-y-5" : "card space-y-5"}
+    >
       {message ? (
         <p className="alert-error" role="alert">
           {message}
@@ -117,9 +126,15 @@ export default function ProjectForm({
         <button type="submit" className="btn-primary" disabled={submitting}>
           {submitting ? "Saving..." : submitLabel}
         </button>
-        <Link href={cancelHref} className="btn-secondary">
-          Cancel
-        </Link>
+        {inModal ? (
+          <button type="button" className="btn-secondary" onClick={onCancel}>
+            Cancel
+          </button>
+        ) : (
+          <Link href={cancelHref} className="btn-secondary">
+            Cancel
+          </Link>
+        )}
       </div>
     </form>
   );

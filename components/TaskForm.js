@@ -14,6 +14,20 @@ const EMPTY_TASK = {
   assigned_to: "",
 };
 
+// Turn a task from the API into the shape the form needs.
+// The API gives nested objects (project, assigned_to) but the form
+// <select>s need plain ids, and inputs need "" instead of null.
+export function taskToFormValues(task) {
+  return {
+    project_id: task.project_id ?? task.project?.id ?? "",
+    name: task.name ?? "",
+    description: task.description ?? "",
+    status: task.status ?? "todo",
+    due_date: task.due_date ? task.due_date.slice(0, 10) : "", // YYYY-MM-DD
+    assigned_to: task.assigned_to?.id ?? "",
+  };
+}
+
 // Label + input + error message, so each field isn't repeated in full
 function Field({ id, label, required, error, children }) {
   return (
@@ -32,11 +46,16 @@ function Field({ id, label, required, error, children }) {
   );
 }
 
+// Used on its own page (new/edit routes) and inside <Modal>.
+// Page:  pass cancelHref        -> Cancel is a link, form has its own card
+// Modal: pass inModal + onCancel -> Cancel is a button, no extra card
 export default function TaskForm({
   initialValues = EMPTY_TASK,
   onSubmit,
   submitLabel,
   cancelHref,
+  onCancel,
+  inModal = false,
 }) {
   const [form, setForm] = useState(initialValues);
   const [errors, setErrors] = useState({});
@@ -133,7 +152,11 @@ export default function TaskForm({
   }
 
   return (
-    <form onSubmit={handleSubmit} noValidate className="card space-y-5">
+    <form
+      onSubmit={handleSubmit}
+      noValidate
+      className={inModal ? "space-y-5" : "card space-y-5"}
+    >
       {message ? (
         <p className="alert-error" role="alert">
           {message}
@@ -245,9 +268,15 @@ export default function TaskForm({
         <button type="submit" className="btn-primary" disabled={submitting}>
           {submitting ? "Saving..." : submitLabel}
         </button>
-        <Link href={cancelHref} className="btn-secondary">
-          Cancel
-        </Link>
+        {inModal ? (
+          <button type="button" className="btn-secondary" onClick={onCancel}>
+            Cancel
+          </button>
+        ) : (
+          <Link href={cancelHref} className="btn-secondary">
+            Cancel
+          </Link>
+        )}
       </div>
     </form>
   );
