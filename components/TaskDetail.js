@@ -130,10 +130,7 @@ export default function TaskDetail() {
   return (
     <div className="space-y-6">
       <Breadcrumbs
-        items={[
-          { label: "Tasks", href: "/tasks" },
-          { label: task.name },
-        ]}
+        items={[{ label: "Tasks", href: "/tasks" }, { label: task.name }]}
       />
 
       {notice ? (
@@ -154,28 +151,34 @@ export default function TaskDetail() {
             <h1 className="page-title mb-2">{task.name}</h1>
             <StatusBadge status={task.status} />
           </div>
-          <div className="flex gap-2">
+          <div className="flex gap-1">
             <button
               type="button"
               onClick={openEdit}
-              className="btn-secondary"
+              className="icon-btn"
               aria-haspopup="dialog"
+              aria-label={`Edit ${task.name}`}
+              title="Edit"
             >
-              <Pencil size={16} aria-hidden="true" />
-              Edit
+              <Pencil size={20} aria-hidden="true" />
             </button>
             <button
               type="button"
               onClick={handleDelete}
               disabled={deleting}
-              className="btn-danger"
+              className="icon-btn-danger"
+              aria-label={`Delete ${task.name}`}
+              title="Delete"
             >
               {deleting ? (
-                <Loader2 size={16} aria-hidden="true" className="motion-safe:animate-spin" />
+                <Loader2
+                  size={20}
+                  aria-hidden="true"
+                  className="motion-safe:animate-spin"
+                />
               ) : (
-                <Trash2 size={16} aria-hidden="true" />
+                <Trash2 size={20} aria-hidden="true" />
               )}
-              {deleting ? "Deleting..." : "Delete"}
             </button>
           </div>
         </div>

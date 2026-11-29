@@ -30,7 +30,9 @@ export default function ProjectDetail() {
   // true if we added /edit ourselves (Edit button), false if the page loaded at /edit
   const openedHere = useRef(false);
 
-  usePageTitle(project ? (editOpen ? `Edit ${project.name}` : project.name) : null);
+  usePageTitle(
+    project ? (editOpen ? `Edit ${project.name}` : project.name) : null,
+  );
 
   useEffect(() => {
     let ignore = false;
@@ -146,28 +148,34 @@ export default function ProjectDetail() {
       <section className="card">
         <div className="mb-4 flex flex-wrap items-start justify-between gap-4">
           <h1 className="page-title mb-0">{project.name}</h1>
-          <div className="flex gap-2">
+          <div className="flex gap-1">
             <button
               type="button"
               onClick={openEdit}
-              className="btn-secondary"
+              className="icon-btn"
               aria-haspopup="dialog"
+              aria-label={`Edit ${project.name}`}
+              title="Edit"
             >
-              <Pencil size={16} aria-hidden="true" />
-              Edit
+              <Pencil size={20} aria-hidden="true" />
             </button>
             <button
               type="button"
               onClick={handleDelete}
               disabled={deleting}
-              className="btn-danger"
+              className="icon-btn-danger"
+              aria-label={`Delete ${project.name}`}
+              title="Delete"
             >
               {deleting ? (
-                <Loader2 size={16} aria-hidden="true" className="motion-safe:animate-spin" />
+                <Loader2
+                  size={20}
+                  aria-hidden="true"
+                  className="motion-safe:animate-spin"
+                />
               ) : (
-                <Trash2 size={16} aria-hidden="true" />
+                <Trash2 size={20} aria-hidden="true" />
               )}
-              {deleting ? "Deleting..." : "Delete"}
             </button>
           </div>
         </div>
