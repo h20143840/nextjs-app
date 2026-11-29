@@ -8,6 +8,7 @@ import { formatDate, isOverdue } from "@/lib/format";
 import { usePageTitle } from "@/lib/usePageTitle";
 import StatusBadge from "@/components/StatusBadge";
 import ChecklistSection from "@/components/ChecklistSection";
+import CommentSection from "@/components/CommentSection";
 import Modal from "@/components/Modal";
 import Breadcrumbs from "@/components/Breadcrumbs";
 import { Loader2, Pencil, Trash2 } from "lucide-react";
@@ -150,95 +151,115 @@ export default function TaskDetail() {
         </p>
       ) : null}
 
-      <section className="card">
-        <div className="mb-4 flex flex-wrap items-start justify-between gap-4">
-          <div>
-            <h1 className="page-title mb-2">{task.name}</h1>
-            <StatusBadge status={task.status} />
-          </div>
-          <div className="flex gap-1">
-            <button
-              type="button"
-              onClick={openEdit}
-              className="icon-btn"
-              aria-haspopup="dialog"
-              aria-label={`Edit ${task.name}`}
-              title="Edit"
-            >
-              <Pencil size={20} aria-hidden="true" />
-            </button>
-            <button
-              type="button"
-              onClick={handleDelete}
-              disabled={deleting}
-              className="icon-btn-danger"
-              aria-label={`Delete ${task.name}`}
-              title="Delete"
-            >
-              {deleting ? (
-                <Loader2
-                  size={20}
-                  aria-hidden="true"
-                  className="motion-safe:animate-spin"
-                />
-              ) : (
-                <Trash2 size={20} aria-hidden="true" />
+      {/* Two columns from lg: task + checklist on the left, comments on the right.
+          On smaller screens they stack, so comments come after the checklist.
+          On lg the comments card is positioned "absolute" inside its column, so it
+          doesn't add height: it fills exactly the height of the left column and
+          scrolls inside. min-h stops it getting too short for a small task. */}
+      <div className="grid gap-6 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
+        <div className="space-y-6">
+          <section className="card">
+            <div className="mb-4 flex flex-wrap items-start justify-between gap-4">
+              <div>
+                <h1 className="page-title mb-2">{task.name}</h1>
+                <StatusBadge status={task.status} />
+              </div>
+              <div className="flex gap-1">
+                <button
+                  type="button"
+                  onClick={openEdit}
+                  className="icon-btn"
+                  aria-haspopup="dialog"
+                  aria-label={`Edit ${task.name}`}
+                  title="Edit"
+                >
+                  <Pencil size={20} aria-hidden="true" />
+                </button>
+                <button
+                  type="button"
+                  onClick={handleDelete}
+                  disabled={deleting}
+                  className="icon-btn-danger"
+                  aria-label={`Delete ${task.name}`}
+                  title="Delete"
+                >
+                  {deleting ? (
+                    <Loader2
+                      size={20}
+                      aria-hidden="true"
+                      className="motion-safe:animate-spin"
+                    />
+                  ) : (
+                    <Trash2 size={20} aria-hidden="true" />
+                  )}
+                </button>
+              </div>
+            </div>
+
+            <p className="description">
+              {task.description || (
+                <span className="text-muted">No description</span>
               )}
-            </button>
-          </div>
+            </p>
+
+            <dl className="details">
+              <div>
+                <dt>Project</dt>
+                <dd>
+                  {task.project ? (
+                    <Link
+                      href={`/projects/${task.project.id}`}
+                      className="link"
+                    >
+                      {task.project.name}
+                    </Link>
+                  ) : (
+                    <span className="text-heading">None</span>
+                  )}
+                </dd>
+              </div>
+              <div>
+                <dt>Assigned to</dt>
+                <dd>{task.assigned_to?.name ?? "Unassigned"}</dd>
+              </div>
+              <div>
+                <dt>Due date</dt>
+                <dd className={overdue ? "overdue" : undefined}>
+                  {task.due_date ? formatDate(task.due_date) : "None"}
+                  {overdue ? " (overdue)" : ""}
+                </dd>
+              </div>
+              <div>
+                <dt>Created</dt>
+                <dd>{task.created?.human}</dd>
+              </div>
+            </dl>
+
+            {task.tags?.length ? (
+              <ul className="mt-4 flex flex-wrap gap-2" aria-label="Tags">
+                {task.tags.map((tag) => (
+                  <li
+                    key={tag.id}
+                    className="border border-border bg-page px-2 py-0.5 text-xs text-muted"
+                  >
+                    {tag.name}
+                  </li>
+                ))}
+              </ul>
+            ) : null}
+          </section>
+
+          <ChecklistSection taskId={id} />
         </div>
 
-        <p className="description">
-          {task.description || (
-            <span className="text-muted">No description</span>
-          )}
-        </p>
-
-        <dl className="details lg:grid-cols-4">
-          <div>
-            <dt>Project</dt>
-            <dd>
-              {task.project ? (
-                <Link href={`/projects/${task.project.id}`} className="link">
-                  {task.project.name}
-                </Link>
-              ) : (
-                <span className="text-heading">None</span>
-              )}
-            </dd>
-          </div>
-          <div>
-            <dt>Assigned to</dt>
-            <dd>{task.assigned_to?.name ?? "Unassigned"}</dd>
-          </div>
-          <div>
-            <dt>Due date</dt>
-            <dd className={overdue ? "overdue" : undefined}>
-              {task.due_date ? formatDate(task.due_date) : "None"}
-              {overdue ? " (overdue)" : ""}
-            </dd>
-          </div>
-          <div>
-            <dt>Created</dt>
-            <dd>{task.created?.human}</dd>
-          </div>
-        </dl>
-
-        {task.tags?.length ? (
-          <ul className="mt-4 flex flex-wrap gap-2" aria-label="Tags">
-            {task.tags.map((tag) => (
-              <li
-                key={tag.id}
-                className="border border-border bg-page px-2 py-0.5 text-xs text-muted"
-              >
-                {tag.name}
-              </li>
-            ))}
-          </ul>
-        ) : null}
-      </section>
-
-      <ChecklistSection taskId={id} />
+        <div className="lg:relative lg:min-h-96">
+          <CommentSection
+            commentableType="task"
+            commentableId={id}
+            className="lg:absolute lg:inset-0"
+          />
+        </div>
+      </div>
 
       <Modal open={editOpen} title="Edit task" onClose={closeEdit}>
         <TaskForm
