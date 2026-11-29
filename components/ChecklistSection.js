@@ -4,6 +4,8 @@ import { useEffect, useState } from "react";
 import { api, toItem, firstErrors } from "@/lib/api";
 import { Pencil, Trash2 } from "lucide-react";
 
+const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
 // Checklist for one task: list, tick/untick, add, rename, delete.
 // Used on app/(private)/tasks/[id]/page.js as <ChecklistSection taskId={id} />
 export default function ChecklistSection({ taskId }) {
@@ -11,12 +13,12 @@ export default function ChecklistSection({ taskId }) {
   const [items, setItems] = useState([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState("");
-  const [reloadKey, setReloadKey] = useState(0); // bump this to refetch
 
   // Add form
   const [newLabel, setNewLabel] = useState("");
   const [addError, setAddError] = useState("");
   const [adding, setAdding] = useState(false);
+  const [addNotice, setAddNotice] = useState("");
 
   // Inline edit (only one row at a time)
   const [editingId, setEditingId] = useState(null);
@@ -39,7 +41,8 @@ export default function ChecklistSection({ taskId }) {
         setItems(task?.checklist_items ?? []);
         setLoadError("");
       } catch (err) {
-        if (!ignore) setLoadError(err.message || "Could not load the checklist.");
+        if (!ignore)
+          setLoadError(err.message || "Could not load the checklist.");
       } finally {
         if (!ignore) setLoading(false);
       }
@@ -49,7 +52,7 @@ export default function ChecklistSection({ taskId }) {
     return () => {
       ignore = true;
     };
-  }, [taskId, reloadKey]);
+  }, [taskId]);
 
   // ---------- Add ----------
   async function handleAdd(event) {
@@ -62,6 +65,7 @@ export default function ChecklistSection({ taskId }) {
 
     setAdding(true);
     setAddError("");
+    setAddNotice("");
     setActionError("");
     try {
       await api.post("/checklist-items", {
@@ -70,8 +74,27 @@ export default function ChecklistSection({ taskId }) {
         completed: false,
       });
       setNewLabel("");
-      // API returns only { message }, so fetch the list again to get the new item
-      setReloadKey((key) => key + 1);
+
+      // The API saves in the background (202 Accepted), so the new item may
+      // not be there yet. Count items with this label now, then check again
+      // (up to 6 times, 1 second apart) until there is one more.
+      const countBefore = items.filter((i) => i.label === label).length;
+      let latest = items;
+      let found = false;
+
+      for (let tries = 0; tries < 6 && !found; tries++) {
+        if (tries > 0) await wait(1000);
+        const task = toItem(await api.get(`/tasks/${taskId}`));
+        latest = task?.checklist_items ?? [];
+        found = latest.filter((i) => i.label === label).length > countBefore;
+      }
+
+      setItems(latest);
+      if (!found) {
+        setAddNotice(
+          `"${label}" was saved but hasn't appeared yet. Refresh the page in a moment.`,
+        );
+      }
     } catch (err) {
       const fieldErrors = err.errors ? firstErrors(err.errors) : {};
       setAddError(fieldErrors.label || fieldErrors.task_id || err.message);
@@ -88,7 +111,7 @@ export default function ChecklistSection({ taskId }) {
     setActionError("");
     // Optimistic update: tick the box straight away, undo it if the API fails
     setItems((prev) =>
-      prev.map((i) => (i.id === item.id ? { ...i, completed: newValue } : i))
+      prev.map((i) => (i.id === item.id ? { ...i, completed: newValue } : i)),
     );
     try {
       await api.put(`/checklist-items/${item.id}`, {
@@ -99,8 +122,8 @@ export default function ChecklistSection({ taskId }) {
     } catch (err) {
       setItems((prev) =>
         prev.map((i) =>
-          i.id === item.id ? { ...i, completed: item.completed } : i
-        )
+          i.id === item.id ? { ...i, completed: item.completed } : i,
+        ),
       );
       setActionError(`Could not update "${item.label}": ${err.message}`);
     } finally {
@@ -139,7 +162,7 @@ export default function ChecklistSection({ taskId }) {
         completed: Boolean(item.completed),
       });
       setItems((prev) =>
-        prev.map((i) => (i.id === item.id ? { ...i, label } : i))
+        prev.map((i) => (i.id === item.id ? { ...i, label } : i)),
       );
       cancelEdit();
     } catch (err) {
@@ -168,12 +191,17 @@ export default function ChecklistSection({ taskId }) {
 
   // ---------- Render ----------
   const doneCount = items.filter((i) => Boolean(i.completed)).length;
-  const percent = items.length ? Math.round((doneCount / items.length) * 100) : 0;
+  const percent = items.length
+    ? Math.round((doneCount / items.length) * 100)
+    : 0;
 
   return (
     <section className="card" aria-labelledby="checklist-heading">
       <div className="flex items-center justify-between gap-4">
-        <h2 id="checklist-heading" className="text-lg font-semibold text-heading">
+        <h2
+          id="checklist-heading"
+          className="text-lg font-semibold text-heading"
+        >
           Checklist
         </h2>
         {items.length > 0 ? (
@@ -206,7 +234,9 @@ export default function ChecklistSection({ taskId }) {
             {loadError}
           </p>
         ) : items.length === 0 ? (
-          <p className="empty-state">No checklist items yet. Add the first one below.</p>
+          <p className="empty-state">
+            No checklist items yet. Add the first one below.
+          </p>
         ) : (
           <ul className="divide-y divide-border">
             {items.map((item) => {
@@ -214,7 +244,10 @@ export default function ChecklistSection({ taskId }) {
               const busy = busyId === item.id;
 
               return (
-                <li key={item.id} className="flex min-h-11 flex-wrap items-center gap-3 py-2">
+                <li
+                  key={item.id}
+                  className="flex min-h-11 flex-wrap items-center gap-3 py-2"
+                >
                   {editingId === item.id ? (
                     <form
                       noValidate
@@ -231,19 +264,33 @@ export default function ChecklistSection({ taskId }) {
                           value={editLabel}
                           onChange={(event) => setEditLabel(event.target.value)}
                           aria-invalid={editError ? "true" : "false"}
-                          aria-describedby={editError ? `edit-${item.id}-error` : undefined}
+                          aria-describedby={
+                            editError ? `edit-${item.id}-error` : undefined
+                          }
                           autoFocus
                         />
                         {editError ? (
-                          <p id={`edit-${item.id}-error`} className="error-text" role="alert">
+                          <p
+                            id={`edit-${item.id}-error`}
+                            className="error-text"
+                            role="alert"
+                          >
                             {editError}
                           </p>
                         ) : null}
                       </div>
-                      <button type="submit" className="btn-primary" disabled={busy}>
+                      <button
+                        type="submit"
+                        className="btn-primary"
+                        disabled={busy}
+                      >
                         {busy ? "Saving..." : "Save"}
                       </button>
-                      <button type="button" className="btn-secondary" onClick={cancelEdit}>
+                      <button
+                        type="button"
+                        className="btn-secondary"
+                        onClick={cancelEdit}
+                      >
                         Cancel
                       </button>
                     </form>
@@ -293,7 +340,11 @@ export default function ChecklistSection({ taskId }) {
       </div>
 
       {!loadError ? (
-        <form noValidate onSubmit={handleAdd} className="mt-4 flex flex-wrap items-start gap-2">
+        <form
+          noValidate
+          onSubmit={handleAdd}
+          className="mt-4 flex flex-wrap items-start gap-2"
+        >
           <div className="min-w-0 flex-1">
             <label htmlFor="new-checklist-label" className="label">
               New item
@@ -305,17 +356,32 @@ export default function ChecklistSection({ taskId }) {
               onChange={(event) => setNewLabel(event.target.value)}
               placeholder="e.g. Write unit tests"
               aria-invalid={addError ? "true" : "false"}
-              aria-describedby={addError ? "new-checklist-label-error" : undefined}
+              aria-describedby={
+                addError ? "new-checklist-label-error" : undefined
+              }
             />
             {addError ? (
-              <p id="new-checklist-label-error" className="error-text" role="alert">
+              <p
+                id="new-checklist-label-error"
+                className="error-text"
+                role="alert"
+              >
                 {addError}
               </p>
             ) : null}
           </div>
-          <button type="submit" className="btn-primary sm:mt-6" disabled={adding}>
+          <button
+            type="submit"
+            className="btn-primary sm:mt-6"
+            disabled={adding}
+          >
             {adding ? "Adding..." : "Add item"}
           </button>
+          {addNotice ? (
+            <p className="w-full text-sm text-muted" role="status">
+              {addNotice}
+            </p>
+          ) : null}
         </form>
       ) : null}
     </section>

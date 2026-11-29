@@ -13,7 +13,7 @@ export default function NewProjectPage() {
   async function handleCreate(values) {
     // API returns 202 { message } only, not the new project, so go back to the list
     await api.post("/projects", values);
-    router.push("/projects");
+    router.push(`/projects?created=${encodeURIComponent(values.name)}`);
   }
 
   return (

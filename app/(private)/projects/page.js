@@ -23,11 +23,44 @@ export default function ProjectsPage() {
 
   useEffect(() => {
     let ignore = false;
+    const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
     async function load() {
+      // Name of a just-created project, passed from /projects/new as ?created=...
+      const createdName = new URLSearchParams(window.location.search).get(
+        "created",
+      );
+      const hasCreated = (list) => list.some((p) => p.name === createdName);
+
       try {
-        const json = await api.get("/projects");
-        if (!ignore) setProjects(toList(json));
+        let list = toList(await api.get("/projects"));
+
+        // The API saves in the background (202 Accepted), so the new project
+        // may not be in the list yet. Check again, once a second, up to 5 times.
+        let tries = 0;
+        while (createdName && !hasCreated(list) && tries < 5 && !ignore) {
+          setProjects(list);
+          setLoading(false);
+          setNotice(
+            `Creating "${createdName}"... it may take a moment to appear.`,
+          );
+          await wait(1000);
+          tries += 1;
+          list = toList(await api.get("/projects"));
+        }
+
+        if (ignore) return;
+        setProjects(list);
+
+        if (createdName) {
+          setNotice(
+            hasCreated(list)
+              ? `"${createdName}" was created.`
+              : `"${createdName}" is still being processed. Refresh the page in a moment.`,
+          );
+          // Remove ?created=... so a refresh doesn't show the message again
+          window.history.replaceState(null, "", "/projects");
+        }
       } catch (err) {
         if (!ignore) setError(err.message);
       } finally {
@@ -118,9 +151,7 @@ export default function ProjectsPage() {
             <caption className="sr-only">List of projects</caption>
             <thead>
               <tr>
-                <th scope="col">
-                  Name
-                </th>
+                <th scope="col">Name</th>
                 <th scope="col" className="hidden sm:table-cell">
                   Description
                 </th>
@@ -177,7 +208,11 @@ export default function ProjectsPage() {
                         title="Delete"
                       >
                         {deletingId === project.id ? (
-                          <Loader2 size={18} aria-hidden="true" className="motion-safe:animate-spin" />
+                          <Loader2
+                            size={18}
+                            aria-hidden="true"
+                            className="motion-safe:animate-spin"
+                          />
                         ) : (
                           <Trash2 size={18} aria-hidden="true" />
                         )}

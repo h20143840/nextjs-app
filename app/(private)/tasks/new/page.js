@@ -11,7 +11,11 @@ export default function NewTaskPage() {
 
   async function handleCreate(values) {
     await api.post("/tasks", values);
-    router.push("/tasks");
+    const params = new URLSearchParams({
+      created: values.name,
+      project: values.project_id,
+    });
+    router.push(`/tasks?${params}`);
   }
 
   return (

@@ -25,11 +25,49 @@ export default function TasksPage() {
 
   useEffect(() => {
     let ignore = false;
+    const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
     async function load() {
+      // Details of a just-created task, passed from /tasks/new as ?created=...&project=...
+      const params = new URLSearchParams(window.location.search);
+      const createdName = params.get("created");
+      const createdProject = params.get("project");
+      const hasCreated = (list) =>
+        list.some(
+          (t) =>
+            t.name === createdName &&
+            (!createdProject || t.project?.id === createdProject),
+        );
+
       try {
-        const json = await api.get("/tasks");
-        if (!ignore) setTasks(toList(json));
+        let list = toList(await api.get("/tasks"));
+
+        // The API saves in the background (202 Accepted), so the new task
+        // may not be in the list yet. Check again, once a second, up to 5 times.
+        let tries = 0;
+        while (createdName && !hasCreated(list) && tries < 5 && !ignore) {
+          setTasks(list);
+          setLoading(false);
+          setNotice(
+            `Creating "${createdName}"... it may take a moment to appear.`,
+          );
+          await wait(1000);
+          tries += 1;
+          list = toList(await api.get("/tasks"));
+        }
+
+        if (ignore) return;
+        setTasks(list);
+
+        if (createdName) {
+          setNotice(
+            hasCreated(list)
+              ? `"${createdName}" was created.`
+              : `"${createdName}" is still being processed. Refresh the page in a moment.`,
+          );
+          // Remove ?created=... so a refresh doesn't show the message again
+          window.history.replaceState(null, "", "/tasks");
+        }
       } catch (err) {
         if (!ignore) setError(err.message);
       } finally {
@@ -118,12 +156,8 @@ export default function TasksPage() {
             <caption className="sr-only">List of tasks</caption>
             <thead>
               <tr>
-                <th scope="col">
-                  Task
-                </th>
-                <th scope="col">
-                  Status
-                </th>
+                <th scope="col">Task</th>
+                <th scope="col">Status</th>
                 <th scope="col" className="hidden md:table-cell">
                   Project
                 </th>
@@ -216,7 +250,11 @@ export default function TasksPage() {
                           title="Delete"
                         >
                           {deletingId === task.id ? (
-                            <Loader2 size={18} aria-hidden="true" className="motion-safe:animate-spin" />
+                            <Loader2
+                              size={18}
+                              aria-hidden="true"
+                              className="motion-safe:animate-spin"
+                            />
                           ) : (
                             <Trash2 size={18} aria-hidden="true" />
                           )}
