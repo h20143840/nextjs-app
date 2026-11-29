@@ -5,6 +5,7 @@ import Link from "next/link";
 import { api, toList } from "@/lib/api";
 import Modal from "@/components/Modal";
 import ProjectForm from "@/components/ProjectForm";
+import { useRowLink } from "@/lib/useRowLink";
 
 export default function ProjectsPage() {
   const [projects, setProjects] = useState([]);
@@ -17,6 +18,7 @@ export default function ProjectsPage() {
   const [editing, setEditing] = useState(null);
   const [notice, setNotice] = useState("");
   const [reloadKey, setReloadKey] = useState(0); // bump to refetch the list
+  const handleRowClick = useRowLink();
 
   useEffect(() => {
     let ignore = false;
@@ -131,7 +133,11 @@ export default function ProjectsPage() {
             </thead>
             <tbody className="divide-y divide-border">
               {projects.map((project) => (
-                <tr key={project.id} className="hover:bg-page">
+                <tr
+                  key={project.id}
+                  onClick={(e) => handleRowClick(e, `/projects/${project.id}`)}
+                  className="cursor-pointer hover:bg-page focus-within:bg-page"
+                >
                   <td className="px-4 py-3">
                     <Link href={`/projects/${project.id}`} className="row-link">
                       {project.name}

@@ -7,6 +7,7 @@ import { formatDate, isOverdue } from "@/lib/format";
 import StatusBadge from "@/components/StatusBadge";
 import Modal from "@/components/Modal";
 import TaskForm, { taskToFormValues } from "@/components/TaskForm";
+import { useRowLink } from "@/lib/useRowLink";
 
 export default function TasksPage() {
   const [tasks, setTasks] = useState([]);
@@ -19,6 +20,7 @@ export default function TasksPage() {
   const [editing, setEditing] = useState(null);
   const [notice, setNotice] = useState("");
   const [reloadKey, setReloadKey] = useState(0); // bump to refetch the list
+  const handleRowClick = useRowLink();
 
   useEffect(() => {
     let ignore = false;
@@ -139,7 +141,11 @@ export default function TasksPage() {
               {tasks.map((task) => {
                 const overdue = isOverdue(task);
                 return (
-                  <tr key={task.id} className="hover:bg-page">
+                  <tr
+                    key={task.id}
+                    onClick={(e) => handleRowClick(e, `/tasks/${task.id}`)}
+                    className="cursor-pointer hover:bg-page focus-within:bg-page"
+                  >
                     <td className="px-4 py-3">
                       <Link href={`/tasks/${task.id}`} className="row-link">
                         {task.name}
