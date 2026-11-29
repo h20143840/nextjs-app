@@ -10,6 +10,7 @@ import Breadcrumbs from "@/components/Breadcrumbs";
 import { Loader2, Pencil, Trash2 } from "lucide-react";
 import { useConfirm } from "@/lib/useConfirm";
 import ProjectForm from "@/components/ProjectForm";
+import ProjectTasks from "@/components/ProjectTasks";
 
 // Shared by /projects/[id] and /projects/[id]/edit.
 // The edit popup is open whenever the URL ends in /edit.
@@ -200,7 +201,9 @@ export default function ProjectDetail() {
         </dl>
       </section>
 
-      {/* Step 6: TaskList, MilestoneSection and CommentSection go here */}
+      <ProjectTasks projectId={id} />
+
+      {/* Next: MilestoneSection, then CommentSection (two-column layout) */}
 
       <Modal open={editOpen} title="Edit project" onClose={closeEdit}>
         <ProjectForm

@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { api, toItem, firstErrors } from "@/lib/api";
 import { Loader2, Pencil, RotateCcw, Trash2, X } from "lucide-react";
 import { useConfirm } from "@/lib/useConfirm";
+import { splitItems } from "@/lib/splitItems";
 
 // Pause for a moment without freezing the page
 const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -12,21 +13,6 @@ const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 const MAX_ITEMS_AT_ONCE = 20;
 // How long to keep checking for a saved item before saying "refresh"
 const WAIT_LIMIT_MS = 8000;
-
-// Typed separator for adding several items in one go, e.g. "Write tests; Fix login"
-const SEPARATOR = ";";
-
-// Turn the box's text into labels: one per line and/or separated by ";".
-// Bullets/numbers at the start are removed and empty parts are skipped.
-function textToLabels(text) {
-  return text
-    .split(/\r?\n/)
-    .flatMap((line) => line.split(SEPARATOR))
-    .map((part) =>
-      part.replace(/^\s*(?:[-*•]\s+|\d+[.)]\s+|\[[ xX]?\]\s*)/, "").trim(),
-    )
-    .filter(Boolean);
-}
 
 // Checklist for one task: list, tick/untick, add (one or many), rename, delete.
 // Used in components/TaskDetail.js as <ChecklistSection taskId={id} />
@@ -245,7 +231,7 @@ export default function ChecklistSection({ taskId }) {
   // ---------- Add (Enter adds; one item per line and/or separated by ";") ----------
   function handleAdd(event) {
     event.preventDefault();
-    const labels = textToLabels(newLabel);
+    const labels = splitItems(newLabel);
 
     if (labels.length === 0) {
       setAddError("Enter a label for the checklist item.");
