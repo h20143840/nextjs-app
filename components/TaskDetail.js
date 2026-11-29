@@ -11,6 +11,7 @@ import ChecklistSection from "@/components/ChecklistSection";
 import Modal from "@/components/Modal";
 import Breadcrumbs from "@/components/Breadcrumbs";
 import { Loader2, Pencil, Trash2 } from "lucide-react";
+import { useConfirm } from "@/lib/useConfirm";
 import TaskForm, { taskToFormValues } from "@/components/TaskForm";
 
 // Shared by /tasks/[id] and /tasks/[id]/edit.
@@ -32,6 +33,9 @@ export default function TaskDetail() {
   const editOpen = pathname.endsWith("/edit");
   // true if we added /edit ourselves (Edit button), false if the page loaded at /edit
   const openedHere = useRef(false);
+
+  // Styled confirm popup (hooks must be above the early returns below)
+  const [confirm, confirmDialog] = useConfirm();
 
   usePageTitle(task ? (editOpen ? `Edit ${task.name}` : task.name) : null);
 
@@ -75,9 +79,10 @@ export default function TaskDetail() {
   }
 
   async function handleDelete() {
-    const confirmed = window.confirm(
-      `Delete "${task.name}"? This cannot be undone.`,
-    );
+    const confirmed = await confirm({
+      title: "Delete task?",
+      message: `"${task.name}" will be permanently deleted. This cannot be undone.`,
+    });
     if (!confirmed) return;
 
     setDeleting(true);
@@ -244,6 +249,8 @@ export default function TaskDetail() {
           submitLabel="Save changes"
         />
       </Modal>
+
+      {confirmDialog}
     </div>
   );
 }

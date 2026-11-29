@@ -7,6 +7,7 @@ import Modal from "@/components/Modal";
 import ProjectForm from "@/components/ProjectForm";
 import { useRowLink } from "@/lib/useRowLink";
 import { Loader2, Pencil, Trash2 } from "lucide-react";
+import { useConfirm } from "@/lib/useConfirm";
 
 export default function ProjectsPage() {
   const [projects, setProjects] = useState([]);
@@ -20,6 +21,7 @@ export default function ProjectsPage() {
   const [notice, setNotice] = useState("");
   const [reloadKey, setReloadKey] = useState(0); // bump to refetch the list
   const handleRowClick = useRowLink();
+  const [confirm, confirmDialog] = useConfirm();
 
   useEffect(() => {
     let ignore = false;
@@ -75,9 +77,10 @@ export default function ProjectsPage() {
   }, [reloadKey]);
 
   async function handleDelete(project) {
-    const confirmed = window.confirm(
-      `Delete "${project.name}"? This cannot be undone.`,
-    );
+    const confirmed = await confirm({
+      title: "Delete project?",
+      message: `"${project.name}" will be permanently deleted. This cannot be undone.`,
+    });
     if (!confirmed) return;
 
     setDeletingId(project.id);
@@ -86,7 +89,7 @@ export default function ProjectsPage() {
     try {
       await api.delete(`/projects/${project.id}`);
       // Remove it from the table without reloading the whole list
-      setProjects(projects.filter((p) => p.id !== project.id));
+      setProjects((prev) => prev.filter((p) => p.id !== project.id));
     } catch (err) {
       setDeleteError(err.message);
     } finally {
@@ -244,6 +247,7 @@ export default function ProjectsPage() {
           />
         ) : null}
       </Modal>
+      {confirmDialog}
     </div>
   );
 }

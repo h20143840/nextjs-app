@@ -1,13 +1,35 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { api, toItem, firstErrors } from "@/lib/api";
-import { Pencil, Trash2 } from "lucide-react";
+import { Loader2, Pencil, RotateCcw, Trash2, X } from "lucide-react";
+import { useConfirm } from "@/lib/useConfirm";
 
+// Pause for a moment without freezing the page
 const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
-// Checklist for one task: list, tick/untick, add, rename, delete.
-// Used on app/(private)/tasks/[id]/page.js as <ChecklistSection taskId={id} />
+// Most items that can be added in one go (each one is a separate POST)
+const MAX_ITEMS_AT_ONCE = 20;
+// How long to keep checking for a saved item before saying "refresh"
+const WAIT_LIMIT_MS = 8000;
+
+// Typed separator for adding several items in one go, e.g. "Write tests; Fix login"
+const SEPARATOR = ";";
+
+// Turn the box's text into labels: one per line and/or separated by ";".
+// Bullets/numbers at the start are removed and empty parts are skipped.
+function textToLabels(text) {
+  return text
+    .split(/\r?\n/)
+    .flatMap((line) => line.split(SEPARATOR))
+    .map((part) =>
+      part.replace(/^\s*(?:[-*•]\s+|\d+[.)]\s+|\[[ xX]?\]\s*)/, "").trim(),
+    )
+    .filter(Boolean);
+}
+
+// Checklist for one task: list, tick/untick, add (one or many), rename, delete.
+// Used in components/TaskDetail.js as <ChecklistSection taskId={id} />
 export default function ChecklistSection({ taskId }) {
   // Loading the list
   const [items, setItems] = useState([]);
@@ -17,8 +39,21 @@ export default function ChecklistSection({ taskId }) {
   // Add form
   const [newLabel, setNewLabel] = useState("");
   const [addError, setAddError] = useState("");
-  const [adding, setAdding] = useState(false);
   const [addNotice, setAddNotice] = useState("");
+  const inputRef = useRef(null);
+
+  // Items added but not confirmed by the API yet.
+  // Each: { tempId, label, status: "queued" | "sending" | "waiting" | "slow" | "error", error, waitingSince }
+  // pendingRef always has the latest list (for the async code below);
+  // the state copy is only for showing it on screen.
+  const [pending, setPending] = useState([]);
+  const pendingRef = useRef([]);
+  const queueRef = useRef([]); // pending items waiting to be POSTed, in order
+  const sendingRef = useRef(false); // is the queue being sent right now?
+  const checkingRef = useRef(false); // is the "check for new items" loop running?
+  const knownIdsRef = useRef(new Set()); // ids of items already on screen
+  const tempCounterRef = useRef(0);
+  const aliveRef = useRef(true); // false after leaving the page, stops the loops
 
   // Inline edit (only one row at a time)
   const [editingId, setEditingId] = useState(null);
@@ -27,7 +62,17 @@ export default function ChecklistSection({ taskId }) {
 
   // Row actions (toggle / save / delete)
   const [busyId, setBusyId] = useState(null);
+  const [deletingId, setDeletingId] = useState(null); // shows the spinner on the bin
   const [actionError, setActionError] = useState("");
+
+  const [confirm, confirmDialog] = useConfirm();
+
+  useEffect(() => {
+    aliveRef.current = true;
+    return () => {
+      aliveRef.current = false;
+    };
+  }, []);
 
   useEffect(() => {
     let ignore = false;
@@ -37,8 +82,9 @@ export default function ChecklistSection({ taskId }) {
         // No "items for one task" endpoint, but Show Task includes checklist_items
         const data = await api.get(`/tasks/${taskId}`);
         if (ignore) return;
-        const task = toItem(data);
-        setItems(task?.checklist_items ?? []);
+        const list = toItem(data)?.checklist_items ?? [];
+        knownIdsRef.current = new Set(list.map((i) => i.id));
+        setItems(list);
         setLoadError("");
       } catch (err) {
         if (!ignore)
@@ -54,52 +100,167 @@ export default function ChecklistSection({ taskId }) {
     };
   }, [taskId]);
 
-  // ---------- Add ----------
-  async function handleAdd(event) {
+  // ---------- Pending items ----------
+
+  // Change the pending list (keeps the ref and the on-screen state in step)
+  function updatePending(change) {
+    pendingRef.current = change(pendingRef.current);
+    setPending(pendingRef.current);
+  }
+
+  function setPendingStatus(tempId, fields) {
+    updatePending((list) =>
+      list.map((p) => (p.tempId === tempId ? { ...p, ...fields } : p)),
+    );
+  }
+
+  // Add labels: show them straight away as pending rows, then send them in the background
+  function addLabels(labels) {
+    const newEntries = labels.map((label) => {
+      tempCounterRef.current += 1;
+      return {
+        tempId: `temp-${tempCounterRef.current}`,
+        label,
+        status: "queued",
+      };
+    });
+    updatePending((list) => [...list, ...newEntries]);
+    queueRef.current.push(...newEntries);
+    sendQueue();
+  }
+
+  // POST queued items one at a time (not all at once, to stay under the rate limit)
+  async function sendQueue() {
+    if (sendingRef.current) return; // already running; it will pick up the new items
+    sendingRef.current = true;
+    try {
+      while (queueRef.current.length > 0 && aliveRef.current) {
+        const entry = queueRef.current.shift();
+        setPendingStatus(entry.tempId, { status: "sending", error: "" });
+        try {
+          await api.post("/checklist-items", {
+            task_id: taskId,
+            label: entry.label,
+            completed: false,
+          });
+          // Saved (202), but the API may not show it yet
+          setPendingStatus(entry.tempId, {
+            status: "waiting",
+            waitingSince: Date.now(),
+          });
+          checkForNewItems();
+        } catch (err) {
+          const fieldErrors = err.errors ? firstErrors(err.errors) : {};
+          setPendingStatus(entry.tempId, {
+            status: "error",
+            error: fieldErrors.label || err.message,
+          });
+        }
+      }
+    } finally {
+      sendingRef.current = false;
+    }
+  }
+
+  // The API saves in the background (202 Accepted), so keep fetching the task
+  // until each "waiting" item shows up, then swap it for the real item.
+  async function checkForNewItems() {
+    if (checkingRef.current) return; // already running; it checks all waiting items
+    checkingRef.current = true;
+    try {
+      while (aliveRef.current) {
+        let serverItems = null;
+        try {
+          serverItems =
+            toItem(await api.get(`/tasks/${taskId}`))?.checklist_items ?? [];
+        } catch {
+          // Network hiccup: just try again on the next round
+        }
+
+        if (serverItems && aliveRef.current) {
+          // Items the API has that aren't on screen yet
+          const fresh = serverItems.filter(
+            (i) => !knownIdsRef.current.has(i.id),
+          );
+          const confirmed = [];
+          const confirmedTempIds = new Set();
+
+          // Match each waiting item to a fresh item with the same label (oldest first)
+          for (const p of pendingRef.current) {
+            if (p.status !== "waiting") continue;
+            const index = fresh.findIndex((i) => i.label === p.label);
+            if (index === -1) continue;
+            const [item] = fresh.splice(index, 1);
+            knownIdsRef.current.add(item.id);
+            confirmed.push(item);
+            confirmedTempIds.add(p.tempId);
+          }
+
+          if (confirmed.length > 0) {
+            setItems((prev) => [...prev, ...confirmed]);
+          }
+          // Remove confirmed rows; give up on rows that have waited too long
+          updatePending((list) =>
+            list
+              .filter((p) => !confirmedTempIds.has(p.tempId))
+              .map((p) =>
+                p.status === "waiting" &&
+                Date.now() - p.waitingSince > WAIT_LIMIT_MS
+                  ? { ...p, status: "slow" }
+                  : p,
+              ),
+          );
+        }
+
+        if (!pendingRef.current.some((p) => p.status === "waiting")) break;
+        await wait(1000);
+      }
+    } finally {
+      checkingRef.current = false;
+    }
+  }
+
+  function retryPending(entry) {
+    setPendingStatus(entry.tempId, { status: "queued", error: "" });
+    queueRef.current.push(entry);
+    sendQueue();
+  }
+
+  function dismissPending(entry) {
+    updatePending((list) => list.filter((p) => p.tempId !== entry.tempId));
+  }
+
+  // ---------- Add (Enter adds; one item per line and/or separated by ";") ----------
+  function handleAdd(event) {
     event.preventDefault();
-    const label = newLabel.trim();
-    if (!label) {
+    const labels = textToLabels(newLabel);
+
+    if (labels.length === 0) {
       setAddError("Enter a label for the checklist item.");
       return;
     }
-
-    setAdding(true);
     setAddError("");
-    setAddNotice("");
     setActionError("");
-    try {
-      await api.post("/checklist-items", {
-        task_id: taskId,
-        label,
-        completed: false,
-      });
-      setNewLabel("");
+    setAddNotice(
+      labels.length > MAX_ITEMS_AT_ONCE
+        ? `Only the first ${MAX_ITEMS_AT_ONCE} items were added. Add the rest separately.`
+        : "",
+    );
+    addLabels(labels.slice(0, MAX_ITEMS_AT_ONCE));
+    setNewLabel("");
+    inputRef.current?.focus(); // ready for the next one, even after clicking the button
+  }
 
-      // The API saves in the background (202 Accepted), so the new item may
-      // not be there yet. Count items with this label now, then check again
-      // (up to 6 times, 1 second apart) until there is one more.
-      const countBefore = items.filter((i) => i.label === label).length;
-      let latest = items;
-      let found = false;
-
-      for (let tries = 0; tries < 6 && !found; tries++) {
-        if (tries > 0) await wait(1000);
-        const task = toItem(await api.get(`/tasks/${taskId}`));
-        latest = task?.checklist_items ?? [];
-        found = latest.filter((i) => i.label === label).length > countBefore;
-      }
-
-      setItems(latest);
-      if (!found) {
-        setAddNotice(
-          `"${label}" was saved but hasn't appeared yet. Refresh the page in a moment.`,
-        );
-      }
-    } catch (err) {
-      const fieldErrors = err.errors ? firstErrors(err.errors) : {};
-      setAddError(fieldErrors.label || fieldErrors.task_id || err.message);
-    } finally {
-      setAdding(false);
+  // Enter = add, Shift+Enter = new line
+  function handleKeyDown(event) {
+    // isComposing: don't submit while typing with an input method (e.g. Japanese/Chinese)
+    if (
+      event.key === "Enter" &&
+      !event.shiftKey &&
+      !event.nativeEvent.isComposing
+    ) {
+      event.preventDefault(); // stop the textarea adding a line break
+      event.currentTarget.form.requestSubmit(); // runs handleAdd, like clicking the button
     }
   }
 
@@ -175,17 +336,24 @@ export default function ChecklistSection({ taskId }) {
 
   // ---------- Delete ----------
   async function handleDelete(item) {
-    if (!window.confirm(`Delete checklist item "${item.label}"?`)) return;
+    const confirmed = await confirm({
+      title: "Delete checklist item?",
+      message: `"${item.label}" will be removed from this task.`,
+    });
+    if (!confirmed) return;
 
     setBusyId(item.id);
+    setDeletingId(item.id);
     setActionError("");
     try {
       await api.delete(`/checklist-items/${item.id}`);
+      // Its id stays in knownIdsRef, so it can't come back from a slow API response
       setItems((prev) => prev.filter((i) => i.id !== item.id));
     } catch (err) {
       setActionError(`Could not delete "${item.label}": ${err.message}`);
     } finally {
       setBusyId(null);
+      setDeletingId(null);
     }
   }
 
@@ -194,6 +362,9 @@ export default function ChecklistSection({ taskId }) {
   const percent = items.length
     ? Math.round((doneCount / items.length) * 100)
     : 0;
+  const savingCount = pending.filter((p) =>
+    ["queued", "sending", "waiting"].includes(p.status),
+  ).length;
 
   return (
     <section className="card" aria-labelledby="checklist-heading">
@@ -220,6 +391,13 @@ export default function ChecklistSection({ taskId }) {
         </div>
       ) : null}
 
+      {/* Announces saving progress to screen readers */}
+      <p className="sr-only" role="status">
+        {savingCount > 0
+          ? `Saving ${savingCount} checklist ${savingCount === 1 ? "item" : "items"}`
+          : ""}
+      </p>
+
       {actionError ? (
         <p className="alert-error mt-4" role="alert">
           {actionError}
@@ -228,13 +406,15 @@ export default function ChecklistSection({ taskId }) {
 
       <div className="mt-4">
         {loading ? (
-          <p className="loading-text">Loading checklist...</p>
+          <p className="loading-text" role="status">
+            Loading checklist...
+          </p>
         ) : loadError ? (
           <p className="alert-error" role="alert">
             {loadError}
           </p>
-        ) : items.length === 0 ? (
-          <p className="empty-state">
+        ) : items.length === 0 && pending.length === 0 ? (
+          <p className="text-muted">
             No checklist items yet. Add the first one below.
           </p>
         ) : (
@@ -328,13 +508,81 @@ export default function ChecklistSection({ taskId }) {
                         aria-label={`Delete checklist item ${item.label}`}
                         title="Delete"
                       >
-                        <Trash2 size={18} aria-hidden="true" />
+                        {deletingId === item.id ? (
+                          <Loader2
+                            size={18}
+                            aria-hidden="true"
+                            className="motion-safe:animate-spin"
+                          />
+                        ) : (
+                          <Trash2 size={18} aria-hidden="true" />
+                        )}
                       </button>
                     </>
                   )}
                 </li>
               );
             })}
+
+            {/* Not confirmed by the API yet: no checkbox, edit or delete until they are */}
+            {pending.map((p) => (
+              <li
+                key={p.tempId}
+                className="flex min-h-11 flex-wrap items-center gap-3 py-2"
+              >
+                {p.status === "error" ? (
+                  <>
+                    <span className="size-5" aria-hidden="true" />
+                    <div className="min-w-0 flex-1">
+                      <p className="break-words text-body">{p.label}</p>
+                      <p className="text-sm text-danger">
+                        Not saved: {p.error}
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      className="icon-btn"
+                      onClick={() => retryPending(p)}
+                      aria-label={`Retry adding ${p.label}`}
+                      title="Retry"
+                    >
+                      <RotateCcw size={18} aria-hidden="true" />
+                    </button>
+                    <button
+                      type="button"
+                      className="icon-btn"
+                      onClick={() => dismissPending(p)}
+                      aria-label={`Remove ${p.label}`}
+                      title="Remove"
+                    >
+                      <X size={18} aria-hidden="true" />
+                    </button>
+                  </>
+                ) : p.status === "slow" ? (
+                  <>
+                    <span className="size-5" aria-hidden="true" />
+                    <p className="min-w-0 flex-1 break-words text-muted">
+                      {p.label}
+                      <span className="block text-sm">
+                        Saved. Refresh the page in a moment to see it.
+                      </span>
+                    </p>
+                  </>
+                ) : (
+                  <>
+                    <Loader2
+                      size={20}
+                      aria-hidden="true"
+                      className="text-muted motion-safe:animate-spin"
+                    />
+                    <p className="min-w-0 flex-1 break-words text-muted">
+                      {p.label}
+                      <span className="sr-only"> (saving)</span>
+                    </p>
+                  </>
+                )}
+              </li>
+            ))}
           </ul>
         )}
       </div>
@@ -349,15 +597,20 @@ export default function ChecklistSection({ taskId }) {
             <label htmlFor="new-checklist-label" className="label">
               New item
             </label>
-            <input
+            <textarea
               id="new-checklist-label"
-              className="input"
+              ref={inputRef}
+              className="input resize-none"
+              rows={Math.min(6, newLabel.split("\n").length)}
               value={newLabel}
               onChange={(event) => setNewLabel(event.target.value)}
-              placeholder="e.g. Write unit tests"
+              onKeyDown={handleKeyDown}
+              placeholder="Checklist item"
               aria-invalid={addError ? "true" : "false"}
               aria-describedby={
-                addError ? "new-checklist-label-error" : undefined
+                addError
+                  ? "new-checklist-label-error new-checklist-hint"
+                  : "new-checklist-hint"
               }
             />
             {addError ? (
@@ -369,13 +622,13 @@ export default function ChecklistSection({ taskId }) {
                 {addError}
               </p>
             ) : null}
+            <p id="new-checklist-hint" className="mt-1 text-xs text-muted">
+              Enter to add, Shift+Enter for a new line. One item per line, or
+              separate them with ;
+            </p>
           </div>
-          <button
-            type="submit"
-            className="btn-primary sm:mt-6"
-            disabled={adding}
-          >
-            {adding ? "Adding..." : "Add item"}
+          <button type="submit" className="btn-primary sm:mt-6">
+            Add item
           </button>
           {addNotice ? (
             <p className="w-full text-sm text-muted" role="status">
@@ -384,6 +637,8 @@ export default function ChecklistSection({ taskId }) {
           ) : null}
         </form>
       ) : null}
+
+      {confirmDialog}
     </section>
   );
 }

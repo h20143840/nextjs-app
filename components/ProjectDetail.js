@@ -8,6 +8,7 @@ import { usePageTitle } from "@/lib/usePageTitle";
 import Modal from "@/components/Modal";
 import Breadcrumbs from "@/components/Breadcrumbs";
 import { Loader2, Pencil, Trash2 } from "lucide-react";
+import { useConfirm } from "@/lib/useConfirm";
 import ProjectForm from "@/components/ProjectForm";
 
 // Shared by /projects/[id] and /projects/[id]/edit.
@@ -29,6 +30,9 @@ export default function ProjectDetail() {
   const editOpen = pathname.endsWith("/edit");
   // true if we added /edit ourselves (Edit button), false if the page loaded at /edit
   const openedHere = useRef(false);
+
+  // Styled confirm popup (hooks must be above the early returns below)
+  const [confirm, confirmDialog] = useConfirm();
 
   usePageTitle(
     project ? (editOpen ? `Edit ${project.name}` : project.name) : null,
@@ -74,9 +78,10 @@ export default function ProjectDetail() {
   }
 
   async function handleDelete() {
-    const confirmed = window.confirm(
-      `Delete "${project.name}"? This cannot be undone.`,
-    );
+    const confirmed = await confirm({
+      title: "Delete project?",
+      message: `"${project.name}" will be permanently deleted. This cannot be undone.`,
+    });
     if (!confirmed) return;
 
     setDeleting(true);
@@ -208,6 +213,8 @@ export default function ProjectDetail() {
           submitLabel="Save changes"
         />
       </Modal>
+
+      {confirmDialog}
     </div>
   );
 }

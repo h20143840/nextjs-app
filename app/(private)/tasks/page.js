@@ -9,6 +9,7 @@ import Modal from "@/components/Modal";
 import TaskForm, { taskToFormValues } from "@/components/TaskForm";
 import { useRowLink } from "@/lib/useRowLink";
 import { Loader2, Pencil, Trash2 } from "lucide-react";
+import { useConfirm } from "@/lib/useConfirm";
 
 export default function TasksPage() {
   const [tasks, setTasks] = useState([]);
@@ -22,6 +23,7 @@ export default function TasksPage() {
   const [notice, setNotice] = useState("");
   const [reloadKey, setReloadKey] = useState(0); // bump to refetch the list
   const handleRowClick = useRowLink();
+  const [confirm, confirmDialog] = useConfirm();
 
   useEffect(() => {
     let ignore = false;
@@ -82,9 +84,10 @@ export default function TasksPage() {
   }, [reloadKey]);
 
   async function handleDelete(task) {
-    const confirmed = window.confirm(
-      `Delete "${task.name}"? This cannot be undone.`,
-    );
+    const confirmed = await confirm({
+      title: "Delete task?",
+      message: `"${task.name}" will be permanently deleted. This cannot be undone.`,
+    });
     if (!confirmed) return;
 
     setDeletingId(task.id);
@@ -92,7 +95,8 @@ export default function TasksPage() {
     setNotice("");
     try {
       await api.delete(`/tasks/${task.id}`);
-      setTasks(tasks.filter((t) => t.id !== task.id));
+      // Functional update: start from the current list, not the one from before the popup
+      setTasks((prev) => prev.filter((t) => t.id !== task.id));
     } catch (err) {
       setDeleteError(err.message);
     } finally {
@@ -284,6 +288,8 @@ export default function TasksPage() {
           />
         ) : null}
       </Modal>
+
+      {confirmDialog}
     </div>
   );
 }
