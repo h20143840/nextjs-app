@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { api, toItem, firstErrors } from "@/lib/api";
+import { Pencil, Trash2 } from "lucide-react";
 
 // Checklist for one task: list, tick/untick, add, rename, delete.
 // Used on app/(private)/tasks/[id]/page.js as <ChecklistSection taskId={id} />
@@ -38,8 +39,7 @@ export default function ChecklistSection({ taskId }) {
         setItems(task?.checklist_items ?? []);
         setLoadError("");
       } catch (err) {
-        if (!ignore)
-          setLoadError(err.message || "Could not load the checklist.");
+        if (!ignore) setLoadError(err.message || "Could not load the checklist.");
       } finally {
         if (!ignore) setLoading(false);
       }
@@ -88,7 +88,7 @@ export default function ChecklistSection({ taskId }) {
     setActionError("");
     // Optimistic update: tick the box straight away, undo it if the API fails
     setItems((prev) =>
-      prev.map((i) => (i.id === item.id ? { ...i, completed: newValue } : i)),
+      prev.map((i) => (i.id === item.id ? { ...i, completed: newValue } : i))
     );
     try {
       await api.put(`/checklist-items/${item.id}`, {
@@ -99,8 +99,8 @@ export default function ChecklistSection({ taskId }) {
     } catch (err) {
       setItems((prev) =>
         prev.map((i) =>
-          i.id === item.id ? { ...i, completed: item.completed } : i,
-        ),
+          i.id === item.id ? { ...i, completed: item.completed } : i
+        )
       );
       setActionError(`Could not update "${item.label}": ${err.message}`);
     } finally {
@@ -139,7 +139,7 @@ export default function ChecklistSection({ taskId }) {
         completed: Boolean(item.completed),
       });
       setItems((prev) =>
-        prev.map((i) => (i.id === item.id ? { ...i, label } : i)),
+        prev.map((i) => (i.id === item.id ? { ...i, label } : i))
       );
       cancelEdit();
     } catch (err) {
@@ -168,17 +168,12 @@ export default function ChecklistSection({ taskId }) {
 
   // ---------- Render ----------
   const doneCount = items.filter((i) => Boolean(i.completed)).length;
-  const percent = items.length
-    ? Math.round((doneCount / items.length) * 100)
-    : 0;
+  const percent = items.length ? Math.round((doneCount / items.length) * 100) : 0;
 
   return (
     <section className="card" aria-labelledby="checklist-heading">
       <div className="flex items-center justify-between gap-4">
-        <h2
-          id="checklist-heading"
-          className="text-lg font-semibold text-heading"
-        >
+        <h2 id="checklist-heading" className="text-lg font-semibold text-heading">
           Checklist
         </h2>
         {items.length > 0 ? (
@@ -189,12 +184,9 @@ export default function ChecklistSection({ taskId }) {
       </div>
 
       {items.length > 0 ? (
-        <div
-          className="mt-2 h-2 w-full rounded-full bg-border"
-          aria-hidden="true"
-        >
+        <div className="mt-2 h-2 w-full bg-border" aria-hidden="true">
           <div
-            className="h-2 rounded-full bg-primary motion-safe:transition-all"
+            className="h-2 bg-primary motion-safe:transition-all"
             style={{ width: `${percent}%` }}
           />
         </div>
@@ -214,9 +206,7 @@ export default function ChecklistSection({ taskId }) {
             {loadError}
           </p>
         ) : items.length === 0 ? (
-          <p className="empty-state">
-            No checklist items yet. Add the first one below.
-          </p>
+          <p className="empty-state">No checklist items yet. Add the first one below.</p>
         ) : (
           <ul className="divide-y divide-border">
             {items.map((item) => {
@@ -224,10 +214,7 @@ export default function ChecklistSection({ taskId }) {
               const busy = busyId === item.id;
 
               return (
-                <li
-                  key={item.id}
-                  className="flex min-h-11 flex-wrap items-center gap-3 py-2"
-                >
+                <li key={item.id} className="flex min-h-11 flex-wrap items-center gap-3 py-2">
                   {editingId === item.id ? (
                     <form
                       noValidate
@@ -244,33 +231,19 @@ export default function ChecklistSection({ taskId }) {
                           value={editLabel}
                           onChange={(event) => setEditLabel(event.target.value)}
                           aria-invalid={editError ? "true" : "false"}
-                          aria-describedby={
-                            editError ? `edit-${item.id}-error` : undefined
-                          }
+                          aria-describedby={editError ? `edit-${item.id}-error` : undefined}
                           autoFocus
                         />
                         {editError ? (
-                          <p
-                            id={`edit-${item.id}-error`}
-                            className="error-text"
-                            role="alert"
-                          >
+                          <p id={`edit-${item.id}-error`} className="error-text" role="alert">
                             {editError}
                           </p>
                         ) : null}
                       </div>
-                      <button
-                        type="submit"
-                        className="btn-primary"
-                        disabled={busy}
-                      >
+                      <button type="submit" className="btn-primary" disabled={busy}>
                         {busy ? "Saving..." : "Save"}
                       </button>
-                      <button
-                        type="button"
-                        className="btn-secondary"
-                        onClick={cancelEdit}
-                      >
+                      <button type="button" className="btn-secondary" onClick={cancelEdit}>
                         Cancel
                       </button>
                     </form>
@@ -292,21 +265,23 @@ export default function ChecklistSection({ taskId }) {
                       </label>
                       <button
                         type="button"
-                        className="action-link"
+                        className="icon-btn"
                         onClick={() => startEdit(item)}
                         disabled={busy}
                         aria-label={`Edit checklist item ${item.label}`}
+                        title="Edit"
                       >
-                        Edit
+                        <Pencil size={18} aria-hidden="true" />
                       </button>
                       <button
                         type="button"
-                        className="action-danger"
+                        className="icon-btn-danger"
                         onClick={() => handleDelete(item)}
                         disabled={busy}
                         aria-label={`Delete checklist item ${item.label}`}
+                        title="Delete"
                       >
-                        Delete
+                        <Trash2 size={18} aria-hidden="true" />
                       </button>
                     </>
                   )}
@@ -318,11 +293,7 @@ export default function ChecklistSection({ taskId }) {
       </div>
 
       {!loadError ? (
-        <form
-          noValidate
-          onSubmit={handleAdd}
-          className="mt-4 flex flex-wrap items-start gap-2"
-        >
+        <form noValidate onSubmit={handleAdd} className="mt-4 flex flex-wrap items-start gap-2">
           <div className="min-w-0 flex-1">
             <label htmlFor="new-checklist-label" className="label">
               New item
@@ -334,25 +305,15 @@ export default function ChecklistSection({ taskId }) {
               onChange={(event) => setNewLabel(event.target.value)}
               placeholder="e.g. Write unit tests"
               aria-invalid={addError ? "true" : "false"}
-              aria-describedby={
-                addError ? "new-checklist-label-error" : undefined
-              }
+              aria-describedby={addError ? "new-checklist-label-error" : undefined}
             />
             {addError ? (
-              <p
-                id="new-checklist-label-error"
-                className="error-text"
-                role="alert"
-              >
+              <p id="new-checklist-label-error" className="error-text" role="alert">
                 {addError}
               </p>
             ) : null}
           </div>
-          <button
-            type="submit"
-            className="btn-primary sm:mt-6"
-            disabled={adding}
-          >
+          <button type="submit" className="btn-primary sm:mt-6" disabled={adding}>
             {adding ? "Adding..." : "Add item"}
           </button>
         </form>

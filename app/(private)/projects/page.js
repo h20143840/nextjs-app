@@ -6,6 +6,7 @@ import { api, toList } from "@/lib/api";
 import Modal from "@/components/Modal";
 import ProjectForm from "@/components/ProjectForm";
 import { useRowLink } from "@/lib/useRowLink";
+import { Loader2, Pencil, Trash2 } from "lucide-react";
 
 export default function ProjectsPage() {
   const [projects, setProjects] = useState([]);
@@ -115,30 +116,30 @@ export default function ProjectsPage() {
         <div className="table-wrap">
           <table className="data-table">
             <caption className="sr-only">List of projects</caption>
-            <thead className="border-b border-border bg-page text-xs uppercase tracking-wide text-muted">
+            <thead>
               <tr>
-                <th scope="col" className="px-4 py-3">
+                <th scope="col">
                   Name
                 </th>
-                <th scope="col" className="hidden px-4 py-3 sm:table-cell">
+                <th scope="col" className="hidden sm:table-cell">
                   Description
                 </th>
-                <th scope="col" className="hidden px-4 py-3 md:table-cell">
+                <th scope="col" className="hidden md:table-cell">
                   Created
                 </th>
-                <th scope="col" className="px-4 py-3 text-right">
+                <th scope="col" className="text-right">
                   <span className="sr-only">Actions</span>
                 </th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-border">
+            <tbody>
               {projects.map((project) => (
                 <tr
                   key={project.id}
                   onClick={(e) => handleRowClick(e, `/projects/${project.id}`)}
-                  className="cursor-pointer hover:bg-page focus-within:bg-page"
+                  className="cursor-pointer"
                 >
-                  <td className="px-4 py-3">
+                  <td>
                     <Link href={`/projects/${project.id}`} className="row-link">
                       {project.name}
                     </Link>
@@ -147,33 +148,39 @@ export default function ProjectsPage() {
                       Created {project.created?.human}
                     </p>
                   </td>
-                  <td className="hidden max-w-xs px-4 py-3 text-muted sm:table-cell">
+                  <td className="hidden max-w-xs text-muted sm:table-cell">
                     <p className="truncate">
                       {project.description || "No description"}
                     </p>
                   </td>
-                  <td className="hidden whitespace-nowrap px-4 py-3 text-muted md:table-cell">
+                  <td className="hidden whitespace-nowrap text-muted md:table-cell">
                     {project.created?.human}
                   </td>
-                  <td className="px-4 py-3">
-                    <div className="flex justify-end gap-2">
+                  <td>
+                    <div className="flex justify-end gap-1">
                       <button
                         type="button"
                         onClick={() => openEdit(project)}
-                        className="action-link"
+                        className="icon-btn"
                         aria-haspopup="dialog"
                         aria-label={`Edit ${project.name}`}
+                        title="Edit"
                       >
-                        Edit
+                        <Pencil size={18} aria-hidden="true" />
                       </button>
                       <button
                         type="button"
                         onClick={() => handleDelete(project)}
                         disabled={deletingId === project.id}
-                        className="action-danger"
+                        className="icon-btn-danger"
                         aria-label={`Delete ${project.name}`}
+                        title="Delete"
                       >
-                        {deletingId === project.id ? "Deleting..." : "Delete"}
+                        {deletingId === project.id ? (
+                          <Loader2 size={18} aria-hidden="true" className="motion-safe:animate-spin" />
+                        ) : (
+                          <Trash2 size={18} aria-hidden="true" />
+                        )}
                       </button>
                     </div>
                   </td>

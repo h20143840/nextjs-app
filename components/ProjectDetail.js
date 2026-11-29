@@ -6,8 +6,9 @@ import { useParams, usePathname, useRouter } from "next/navigation";
 import { api, toItem } from "@/lib/api";
 import { usePageTitle } from "@/lib/usePageTitle";
 import Modal from "@/components/Modal";
-import ProjectForm from "@/components/ProjectForm";
 import Breadcrumbs from "@/components/Breadcrumbs";
+import { Loader2, Pencil, Trash2 } from "lucide-react";
+import ProjectForm from "@/components/ProjectForm";
 
 // Shared by /projects/[id] and /projects/[id]/edit.
 // The edit popup is open whenever the URL ends in /edit.
@@ -29,9 +30,7 @@ export default function ProjectDetail() {
   // true if we added /edit ourselves (Edit button), false if the page loaded at /edit
   const openedHere = useRef(false);
 
-  usePageTitle(
-    project ? (editOpen ? `Edit ${project.name}` : project.name) : null,
-  );
+  usePageTitle(project ? (editOpen ? `Edit ${project.name}` : project.name) : null);
 
   useEffect(() => {
     let ignore = false;
@@ -154,6 +153,7 @@ export default function ProjectDetail() {
               className="btn-secondary"
               aria-haspopup="dialog"
             >
+              <Pencil size={16} aria-hidden="true" />
               Edit
             </button>
             <button
@@ -162,6 +162,11 @@ export default function ProjectDetail() {
               disabled={deleting}
               className="btn-danger"
             >
+              {deleting ? (
+                <Loader2 size={16} aria-hidden="true" className="motion-safe:animate-spin" />
+              ) : (
+                <Trash2 size={16} aria-hidden="true" />
+              )}
               {deleting ? "Deleting..." : "Delete"}
             </button>
           </div>

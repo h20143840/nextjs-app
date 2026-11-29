@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef } from "react";
+import { X } from "lucide-react";
 
 // Reusable popup card built on the native <dialog> element.
 // Usage:
@@ -29,7 +30,7 @@ export default function Modal({ open, title, onClose, children }) {
       onClose={onClose}
       onClick={handleClick}
       aria-labelledby="modal-title"
-      className="m-auto w-[calc(100%-2rem)] max-w-lg max-h-[calc(100dvh-2rem)] overflow-y-auto rounded-lg bg-transparent p-0 backdrop:bg-slate-900/60 motion-safe:backdrop:backdrop-blur-sm"
+      className="m-auto w-[calc(100%-2rem)] max-w-lg max-h-[calc(100dvh-2rem)] overflow-y-auto bg-transparent p-0 backdrop:bg-slate-900/60 motion-safe:backdrop:backdrop-blur-sm"
     >
       <div className="card">
         <div className="mb-4 flex items-center justify-between gap-4">
@@ -39,10 +40,11 @@ export default function Modal({ open, title, onClose, children }) {
           <button
             type="button"
             onClick={onClose}
-            className="btn-secondary min-h-11 min-w-11"
+            className="icon-btn text-muted hover:bg-page"
             aria-label="Close"
+            title="Close"
           >
-            <span aria-hidden="true">✕</span>
+            <X size={20} aria-hidden="true" />
           </button>
         </div>
 

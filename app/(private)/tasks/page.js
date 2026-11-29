@@ -8,6 +8,7 @@ import StatusBadge from "@/components/StatusBadge";
 import Modal from "@/components/Modal";
 import TaskForm, { taskToFormValues } from "@/components/TaskForm";
 import { useRowLink } from "@/lib/useRowLink";
+import { Loader2, Pencil, Trash2 } from "lucide-react";
 
 export default function TasksPage() {
   const [tasks, setTasks] = useState([]);
@@ -115,38 +116,38 @@ export default function TasksPage() {
         <div className="table-wrap">
           <table className="data-table">
             <caption className="sr-only">List of tasks</caption>
-            <thead className="border-b border-border bg-page text-xs uppercase tracking-wide text-muted">
+            <thead>
               <tr>
-                <th scope="col" className="px-4 py-3">
+                <th scope="col">
                   Task
                 </th>
-                <th scope="col" className="px-4 py-3">
+                <th scope="col">
                   Status
                 </th>
-                <th scope="col" className="hidden px-4 py-3 md:table-cell">
+                <th scope="col" className="hidden md:table-cell">
                   Project
                 </th>
-                <th scope="col" className="hidden px-4 py-3 lg:table-cell">
+                <th scope="col" className="hidden lg:table-cell">
                   Assigned to
                 </th>
-                <th scope="col" className="hidden px-4 py-3 sm:table-cell">
+                <th scope="col" className="hidden sm:table-cell">
                   Due
                 </th>
-                <th scope="col" className="px-4 py-3 text-right">
+                <th scope="col" className="text-right">
                   <span className="sr-only">Actions</span>
                 </th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-border">
+            <tbody>
               {tasks.map((task) => {
                 const overdue = isOverdue(task);
                 return (
                   <tr
                     key={task.id}
                     onClick={(e) => handleRowClick(e, `/tasks/${task.id}`)}
-                    className="cursor-pointer hover:bg-page focus-within:bg-page"
+                    className="cursor-pointer"
                   >
-                    <td className="px-4 py-3">
+                    <td>
                       <Link href={`/tasks/${task.id}`} className="row-link">
                         {task.name}
                       </Link>
@@ -160,10 +161,10 @@ export default function TasksPage() {
                         </p>
                       ) : null}
                     </td>
-                    <td className="px-4 py-3">
+                    <td>
                       <StatusBadge status={task.status} />
                     </td>
-                    <td className="hidden px-4 py-3 md:table-cell">
+                    <td className="hidden md:table-cell">
                       {task.project ? (
                         <Link
                           href={`/projects/${task.project.id}`}
@@ -175,10 +176,10 @@ export default function TasksPage() {
                         <span className="text-muted">None</span>
                       )}
                     </td>
-                    <td className="hidden px-4 py-3 text-muted lg:table-cell">
+                    <td className="hidden text-muted lg:table-cell">
                       {task.assigned_to?.name ?? "Unassigned"}
                     </td>
-                    <td className="hidden whitespace-nowrap px-4 py-3 sm:table-cell">
+                    <td className="hidden whitespace-nowrap sm:table-cell">
                       {task.due_date ? (
                         <span
                           className={
@@ -194,25 +195,31 @@ export default function TasksPage() {
                         <span className="text-muted">None</span>
                       )}
                     </td>
-                    <td className="px-4 py-3">
-                      <div className="flex justify-end gap-2">
+                    <td>
+                      <div className="flex justify-end gap-1">
                         <button
                           type="button"
                           onClick={() => openEdit(task)}
-                          className="action-link"
+                          className="icon-btn"
                           aria-haspopup="dialog"
                           aria-label={`Edit ${task.name}`}
+                          title="Edit"
                         >
-                          Edit
+                          <Pencil size={18} aria-hidden="true" />
                         </button>
                         <button
                           type="button"
                           onClick={() => handleDelete(task)}
                           disabled={deletingId === task.id}
-                          className="action-danger"
+                          className="icon-btn-danger"
                           aria-label={`Delete ${task.name}`}
+                          title="Delete"
                         >
-                          {deletingId === task.id ? "Deleting..." : "Delete"}
+                          {deletingId === task.id ? (
+                            <Loader2 size={18} aria-hidden="true" className="motion-safe:animate-spin" />
+                          ) : (
+                            <Trash2 size={18} aria-hidden="true" />
+                          )}
                         </button>
                       </div>
                     </td>

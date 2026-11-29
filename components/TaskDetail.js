@@ -9,8 +9,9 @@ import { usePageTitle } from "@/lib/usePageTitle";
 import StatusBadge from "@/components/StatusBadge";
 import ChecklistSection from "@/components/ChecklistSection";
 import Modal from "@/components/Modal";
-import TaskForm, { taskToFormValues } from "@/components/TaskForm";
 import Breadcrumbs from "@/components/Breadcrumbs";
+import { Loader2, Pencil, Trash2 } from "lucide-react";
+import TaskForm, { taskToFormValues } from "@/components/TaskForm";
 
 // Shared by /tasks/[id] and /tasks/[id]/edit.
 // The edit popup is open whenever the URL ends in /edit.
@@ -129,7 +130,10 @@ export default function TaskDetail() {
   return (
     <div className="space-y-6">
       <Breadcrumbs
-        items={[{ label: "Tasks", href: "/tasks" }, { label: task.name }]}
+        items={[
+          { label: "Tasks", href: "/tasks" },
+          { label: task.name },
+        ]}
       />
 
       {notice ? (
@@ -157,6 +161,7 @@ export default function TaskDetail() {
               className="btn-secondary"
               aria-haspopup="dialog"
             >
+              <Pencil size={16} aria-hidden="true" />
               Edit
             </button>
             <button
@@ -165,6 +170,11 @@ export default function TaskDetail() {
               disabled={deleting}
               className="btn-danger"
             >
+              {deleting ? (
+                <Loader2 size={16} aria-hidden="true" className="motion-safe:animate-spin" />
+              ) : (
+                <Trash2 size={16} aria-hidden="true" />
+              )}
               {deleting ? "Deleting..." : "Delete"}
             </button>
           </div>
@@ -211,7 +221,7 @@ export default function TaskDetail() {
             {task.tags.map((tag) => (
               <li
                 key={tag.id}
-                className="rounded-full bg-page px-2.5 py-0.5 text-xs text-muted"
+                className="border border-border bg-page px-2 py-0.5 text-xs text-muted"
               >
                 {tag.name}
               </li>
