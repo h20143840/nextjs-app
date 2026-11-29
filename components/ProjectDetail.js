@@ -7,6 +7,7 @@ import { api, toItem } from "@/lib/api";
 import { usePageTitle } from "@/lib/usePageTitle";
 import Modal from "@/components/Modal";
 import ProjectForm from "@/components/ProjectForm";
+import Breadcrumbs from "@/components/Breadcrumbs";
 
 // Shared by /projects/[id] and /projects/[id]/edit.
 // The edit popup is open whenever the URL ends in /edit.
@@ -28,7 +29,9 @@ export default function ProjectDetail() {
   // true if we added /edit ourselves (Edit button), false if the page loaded at /edit
   const openedHere = useRef(false);
 
-  usePageTitle(project ? (editOpen ? `Edit ${project.name}` : project.name) : null);
+  usePageTitle(
+    project ? (editOpen ? `Edit ${project.name}` : project.name) : null,
+  );
 
   useEffect(() => {
     let ignore = false;
@@ -122,9 +125,12 @@ export default function ProjectDetail() {
 
   return (
     <div className="space-y-6">
-      <Link href="/projects" className="back-link">
-        &larr; All projects
-      </Link>
+      <Breadcrumbs
+        items={[
+          { label: "Projects", href: "/projects" },
+          { label: project.name },
+        ]}
+      />
 
       {notice ? (
         <p className="alert-success" role="status">

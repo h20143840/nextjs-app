@@ -10,6 +10,7 @@ import StatusBadge from "@/components/StatusBadge";
 import ChecklistSection from "@/components/ChecklistSection";
 import Modal from "@/components/Modal";
 import TaskForm, { taskToFormValues } from "@/components/TaskForm";
+import Breadcrumbs from "@/components/Breadcrumbs";
 
 // Shared by /tasks/[id] and /tasks/[id]/edit.
 // The edit popup is open whenever the URL ends in /edit.
@@ -127,9 +128,9 @@ export default function TaskDetail() {
 
   return (
     <div className="space-y-6">
-      <Link href="/tasks" className="back-link">
-        &larr; All tasks
-      </Link>
+      <Breadcrumbs
+        items={[{ label: "Tasks", href: "/tasks" }, { label: task.name }]}
+      />
 
       {notice ? (
         <p className="alert-success" role="status">
