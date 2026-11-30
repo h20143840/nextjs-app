@@ -210,7 +210,7 @@ export default function ProjectShell({ children }) {
 
           {/* Tab bar: real links, so each tab has its own URL */}
           <nav aria-label="Project sections" className="mt-4">
-            <ul className="flex overflow-x-auto border-b border-border">
+            <ul className="flex border-b border-border">
               {tabs.map((tab) => (
                 <li key={tab.href}>
                   <Link

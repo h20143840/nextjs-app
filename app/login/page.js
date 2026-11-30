@@ -14,6 +14,7 @@ export default function LoginPage() {
   const [errors, setErrors] = useState({});
   const [message, setMessage] = useState("");
   const [submitting, setSubmitting] = useState(false);
+  const [justLoggedIn, setJustLoggedIn] = useState(false);
 
   // Update the field being typed in, and clear its error
   function handleChange(e) {
@@ -45,22 +46,29 @@ export default function LoginPage() {
     if (Object.keys(newErrors).length > 0) return;
 
     setSubmitting(true);
+    // Set BEFORE login(): login() saves the token, which makes isLoggedIn true
+    // straight away. This keeps the form on screen (not "You are logged in")
+    // until we've moved to the next page.
+    setJustLoggedIn(true);
     try {
       await login(form.email.trim(), form.password);
-      router.push("/");
+      // replace (not push): Back after logging in won't return to /login
+      router.replace("/");
+      // No setSubmitting(false) here: the button keeps saying "Logging in..."
+      // until the next page appears
     } catch (err) {
+      setJustLoggedIn(false);
+      setSubmitting(false);
       if (err.status === 401 || err.status === 422) {
         setMessage(err.message || "Email or password is incorrect.");
       } else {
         setMessage(err.message);
       }
-    } finally {
-      setSubmitting(false);
     }
   }
 
   // Ternary: already logged in? Show a message instead of the form.
-  return isLoggedIn ? (
+  return isLoggedIn && !justLoggedIn ? (
     <div className="card mx-auto max-w-md text-center">
       <h1 className="page-title">You are logged in</h1>
       <Link href="/" className="btn-primary">

@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useIsLoggedIn } from "@/lib/useAuth";
+import Dashboard from "@/components/Dashboard";
 
 const sections = [
   {
@@ -41,23 +42,7 @@ export default function HomeContent() {
           </Link>
         )}
       </section>
-
-      {isLoggedIn ? (
-        <section className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          {sections.map((s) => (
-            <Link
-              key={s.href}
-              href={s.href}
-              className="card motion-safe:transition hover:border-accent hover:shadow-md"
-            >
-              <h2 className="mb-2 text-xl font-semibold text-heading">
-                {s.title}
-              </h2>
-              <p className="text-muted">{s.text}</p>
-            </Link>
-          ))}
-        </section>
-      ) : null}
+      isLoggedIn ? <Dashboard /> : null
     </div>
   );
 }
