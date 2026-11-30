@@ -2,69 +2,49 @@
 
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { Loader2, Plus, RotateCcw, X } from "lucide-react";
+import { Plus } from "lucide-react";
 import { api, toList } from "@/lib/api";
 import { formatDate, isOverdue } from "@/lib/format";
-import { splitItems } from "@/lib/splitItems";
-import { usePendingQueue } from "@/lib/usePendingQueue";
 import { useRowLink } from "@/lib/useRowLink";
+import { waitForNewItem } from "@/lib/waitForNewItem";
 import StatusBadge from "@/components/StatusBadge";
-
-// Most tasks that can be added in one go (each one is a separate POST)
-const MAX_AT_ONCE = 20;
+import Modal from "@/components/Modal";
+import TaskForm, { EMPTY_TASK } from "@/components/TaskForm";
 
 // IDs are ULIDs, which sort by creation time
 const oldestFirst = (a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
 
-// The tasks of one project, with quick add (several at once).
+// The tasks of one project, with a progress bar and a "New task" popup
+// that has this project already chosen. You stay on this tab after creating.
 // Used on the Tasks tab: app/(private)/projects/[id]/tasks/page.js
 export default function ProjectTasks({ projectId }) {
-  const listPath = `/tasks/projects/${projectId}`;
-
   const [tasks, setTasks] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [loadError, setLoadError] = useState("");
-  const knownIdsRef = useRef(new Set()); // ids already on screen
+  const [error, setError] = useState("");
 
-  // Quick add
-  const [text, setText] = useState("");
-  const [addError, setAddError] = useState("");
-  const [addNotice, setAddNotice] = useState("");
-  const inputRef = useRef(null);
+  const [creating, setCreating] = useState(false); // New task popup open?
+  const [notice, setNotice] = useState("");
 
   const handleRowClick = useRowLink();
 
-  // New tasks show at once as pending rows, are POSTed one at a time,
-  // then swapped for the real tasks when the API has saved them (202)
-  const { pending, add, retry, dismiss } = usePendingQueue({
-    knownIdsRef,
-    send: (data) =>
-      api.post("/tasks", {
-        project_id: projectId,
-        name: data.name,
-        description: "",
-        status: "todo",
-        due_date: null,
-        assigned_to: null,
-      }),
-    fetchLatest: async () => toList(await api.get(listPath)),
-    isMatch: (data, task) => task.name === data.name,
-    onConfirmed: (newTasks) =>
-      setTasks((prev) => [...prev, ...newTasks].sort(oldestFirst)),
-  });
+  // Stops "waiting for the new task" after leaving the page
+  const aliveRef = useRef(true);
+  useEffect(() => {
+    aliveRef.current = true;
+    return () => {
+      aliveRef.current = false;
+    };
+  }, []);
 
   useEffect(() => {
     let ignore = false;
 
     async function load() {
       try {
-        const list = toList(await api.get(listPath));
-        if (ignore) return;
-        knownIdsRef.current = new Set(list.map((t) => t.id));
-        setTasks([...list].sort(oldestFirst));
-        setLoadError("");
+        const list = toList(await api.get(`/tasks/projects/${projectId}`));
+        if (!ignore) setTasks([...list].sort(oldestFirst));
       } catch (err) {
-        if (!ignore) setLoadError(err.message || "Could not load tasks.");
+        if (!ignore) setError(err.message || "Could not load tasks.");
       } finally {
         if (!ignore) setLoading(false);
       }
@@ -74,78 +54,79 @@ export default function ProjectTasks({ projectId }) {
     return () => {
       ignore = true;
     };
-  }, [listPath]);
+  }, [projectId]);
 
-  // Scroll to the newest row when tasks are added
-  const listRef = useRef(null);
-  const lastCountRef = useRef(0);
-  const rowCount = tasks.length + pending.length;
-  useEffect(() => {
-    const list = listRef.current;
-    if (list && rowCount > lastCountRef.current) {
-      list.scrollTop = list.scrollHeight;
-    }
-    lastCountRef.current = rowCount;
-  }, [rowCount]);
+  // If this throws (e.g. 422), TaskForm shows the errors and the popup stays open
+  async function handleCreate(values) {
+    const knownIds = new Set(tasks.map((t) => t.id));
+    await api.post("/tasks", values);
+    setCreating(false);
 
-  // ---------- Quick add ----------
-  function handleAdd(event) {
-    event.preventDefault();
-    const names = splitItems(text);
-    if (names.length === 0) {
-      setAddError("Enter a task name.");
+    // The project was changed in the form, so the task belongs somewhere else
+    if (values.project_id !== projectId) {
+      setNotice(`"${values.name}" was created in another project.`);
       return;
     }
-    setAddError("");
-    setAddNotice(
-      names.length > MAX_AT_ONCE
-        ? `Only the first ${MAX_AT_ONCE} tasks were added. Add the rest separately.`
-        : "",
-    );
-    add(names.slice(0, MAX_AT_ONCE).map((name) => ({ name })));
-    setText("");
-    inputRef.current?.focus();
-  }
 
-  // Enter = add, Shift+Enter = new line
-  function handleKeyDown(event) {
-    if (
-      event.key === "Enter" &&
-      !event.shiftKey &&
-      !event.nativeEvent.isComposing
-    ) {
-      event.preventDefault();
-      event.currentTarget.form.requestSubmit();
+    setNotice(`Creating "${values.name}"... it may take a moment to appear.`);
+
+    // The API saves in the background (202) and doesn't return the new task
+    const found = await waitForNewItem({
+      fetchList: async () =>
+        toList(await api.get(`/tasks/projects/${projectId}`)),
+      knownIds,
+      isMatch: (t) => t.name === values.name,
+      isAlive: () => aliveRef.current,
+    });
+    if (!aliveRef.current) return;
+
+    if (found) {
+      setTasks((prev) => [...prev, found].sort(oldestFirst));
+      setNotice(`"${values.name}" was created.`);
+    } else {
+      setNotice(
+        `"${values.name}" was saved. Refresh the page in a moment to see it.`,
+      );
     }
   }
 
-  // ---------- Render ----------
   const doneCount = tasks.filter((t) => t.status === "done").length;
   const percent = tasks.length
     ? Math.round((doneCount / tasks.length) * 100)
     : 0;
-  const savingCount = pending.filter((p) =>
-    ["queued", "sending", "waiting"].includes(p.status),
-  ).length;
 
   return (
     <section className="card" aria-labelledby="project-tasks-heading">
       <div className="flex flex-wrap items-center justify-between gap-4">
-        <h2
-          id="project-tasks-heading"
-          className="text-lg font-semibold text-heading"
+        <div>
+          <h2
+            id="project-tasks-heading"
+            className="text-lg font-semibold text-heading"
+          >
+            Tasks
+          </h2>
+          {tasks.length > 0 ? (
+            <p className="text-sm text-muted">
+              {doneCount} of {tasks.length} done
+            </p>
+          ) : null}
+        </div>
+        <button
+          type="button"
+          className="btn-primary"
+          onClick={() => {
+            setNotice("");
+            setCreating(true);
+          }}
+          aria-haspopup="dialog"
         >
-          Tasks
-        </h2>
-        {tasks.length > 0 ? (
-          <p className="text-sm text-muted">
-            {doneCount} of {tasks.length} done
-          </p>
-        ) : null}
+          <Plus size={16} aria-hidden="true" />
+          New task
+        </button>
       </div>
 
       {tasks.length > 0 ? (
-        <div className="mt-2 h-2 w-full bg-border" aria-hidden="true">
+        <div className="mt-3 h-2 w-full bg-border" aria-hidden="true">
           <div
             className="h-2 bg-primary motion-safe:transition-all"
             style={{ width: `${percent}%` }}
@@ -153,34 +134,25 @@ export default function ProjectTasks({ projectId }) {
         </div>
       ) : null}
 
-      {/* Announces saving progress to screen readers */}
-      <p className="sr-only" role="status">
-        {savingCount > 0
-          ? `Adding ${savingCount} ${savingCount === 1 ? "task" : "tasks"}`
-          : ""}
-      </p>
+      {notice ? (
+        <p className="alert-success mt-4" role="status">
+          {notice}
+        </p>
+      ) : null}
 
       <div className="mt-4">
         {loading ? (
           <p className="loading-text" role="status">
             Loading tasks...
           </p>
-        ) : loadError ? (
+        ) : error ? (
           <p className="alert-error" role="alert">
-            {loadError}
+            {error}
           </p>
-        ) : tasks.length === 0 && pending.length === 0 ? (
-          <p className="text-muted">
-            No tasks in this project yet. Add some below.
-          </p>
+        ) : tasks.length === 0 ? (
+          <p className="text-muted">No tasks in this project yet.</p>
         ) : (
-          // This is the whole Tasks tab, so allow more height (60% of the screen)
-          <ul
-            ref={listRef}
-            tabIndex={0}
-            aria-label="Tasks in this project"
-            className="max-h-[60vh] divide-y divide-border overflow-y-auto"
-          >
+          <ul className="divide-y divide-border">
             {tasks.map((task) => {
               const overdue = isOverdue(task);
               return (
@@ -210,117 +182,24 @@ export default function ProjectTasks({ projectId }) {
                 </li>
               );
             })}
-
-            {/* Not confirmed by the API yet: not clickable until they are */}
-            {pending.map((p) => (
-              <li
-                key={p.tempId}
-                className="flex min-h-11 flex-wrap items-center gap-3 px-2 py-3"
-              >
-                {p.status === "error" ? (
-                  <>
-                    <div className="min-w-0 flex-1">
-                      <p className="break-words text-body">{p.data.name}</p>
-                      <p className="text-sm text-danger">
-                        Not added: {p.error}
-                      </p>
-                    </div>
-                    <button
-                      type="button"
-                      className="icon-btn"
-                      onClick={() => retry(p)}
-                      aria-label={`Retry adding ${p.data.name}`}
-                      title="Retry"
-                    >
-                      <RotateCcw size={18} aria-hidden="true" />
-                    </button>
-                    <button
-                      type="button"
-                      className="icon-btn"
-                      onClick={() => dismiss(p)}
-                      aria-label={`Remove ${p.data.name}`}
-                      title="Remove"
-                    >
-                      <X size={18} aria-hidden="true" />
-                    </button>
-                  </>
-                ) : p.status === "slow" ? (
-                  <p className="min-w-0 flex-1 break-words text-muted">
-                    {p.data.name}
-                    <span className="block text-sm">
-                      Added. Refresh the page in a moment to see it.
-                    </span>
-                  </p>
-                ) : (
-                  <>
-                    <Loader2
-                      size={18}
-                      aria-hidden="true"
-                      className="text-muted motion-safe:animate-spin"
-                    />
-                    <p className="min-w-0 flex-1 break-words text-muted">
-                      {p.data.name}
-                      <span className="sr-only"> (adding)</span>
-                    </p>
-                  </>
-                )}
-              </li>
-            ))}
           </ul>
         )}
       </div>
 
-      {!loadError ? (
-        <form
-          noValidate
-          onSubmit={handleAdd}
-          className="mt-4 flex flex-wrap items-start gap-2"
-        >
-          <div className="min-w-0 flex-1">
-            <label htmlFor="new-project-tasks" className="label">
-              Quick add tasks
-            </label>
-            <textarea
-              id="new-project-tasks"
-              ref={inputRef}
-              className="input resize-none"
-              rows={Math.min(6, text.split("\n").length)}
-              value={text}
-              onChange={(event) => setText(event.target.value)}
-              onKeyDown={handleKeyDown}
-              placeholder="Design homepage; Set up database"
-              aria-invalid={addError ? "true" : "false"}
-              aria-describedby={
-                addError
-                  ? "new-project-tasks-error new-project-tasks-hint"
-                  : "new-project-tasks-hint"
-              }
-            />
-            {addError ? (
-              <p
-                id="new-project-tasks-error"
-                className="error-text"
-                role="alert"
-              >
-                {addError}
-              </p>
-            ) : null}
-            <p id="new-project-tasks-hint" className="mt-1 text-xs text-muted">
-              Enter to add, Shift+Enter for a new line. One task per line, or
-              separate them with ; New tasks start as &quot;To do&quot;.
-            </p>
-          </div>
-          <button type="submit" className="btn-primary sm:mt-6">
-            <Plus size={16} aria-hidden="true" />
-            Add
-          </button>
-          {addNotice ? (
-            <p className="w-full text-sm text-muted" role="status">
-              {addNotice}
-            </p>
-          ) : null}
-        </form>
-      ) : null}
+      {/* New task popup, with this project already selected */}
+      <Modal
+        open={creating}
+        title="New task"
+        onClose={() => setCreating(false)}
+      >
+        <TaskForm
+          inModal
+          initialValues={{ ...EMPTY_TASK, project_id: projectId }}
+          onSubmit={handleCreate}
+          onCancel={() => setCreating(false)}
+          submitLabel="Create task"
+        />
+      </Modal>
     </section>
   );
 }

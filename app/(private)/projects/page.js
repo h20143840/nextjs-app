@@ -1,13 +1,14 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { api, toList } from "@/lib/api";
 import Modal from "@/components/Modal";
 import ProjectForm from "@/components/ProjectForm";
 import { useRowLink } from "@/lib/useRowLink";
-import { Loader2, Pencil, Trash2 } from "lucide-react";
+import { Loader2, Pencil, Plus, Trash2 } from "lucide-react";
 import { useConfirm } from "@/lib/useConfirm";
+import { waitForNewItem } from "@/lib/waitForNewItem";
 
 export default function ProjectsPage() {
   const [projects, setProjects] = useState([]);
@@ -16,52 +17,28 @@ export default function ProjectsPage() {
   const [deletingId, setDeletingId] = useState(null);
   const [deleteError, setDeleteError] = useState("");
 
-  // Edit popup: null = closed, otherwise the project being edited
+  // Popup: null = closed, "new" = creating, otherwise the project being edited
   const [editing, setEditing] = useState(null);
   const [notice, setNotice] = useState("");
   const handleRowClick = useRowLink();
   const [confirm, confirmDialog] = useConfirm();
 
+  // Stops "waiting for the new project" after leaving the page
+  const aliveRef = useRef(true);
+  useEffect(() => {
+    aliveRef.current = true;
+    return () => {
+      aliveRef.current = false;
+    };
+  }, []);
+
   useEffect(() => {
     let ignore = false;
-    const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
     async function load() {
-      // Name of a just-created project, passed from /projects/new as ?created=...
-      const createdName = new URLSearchParams(window.location.search).get(
-        "created",
-      );
-      const hasCreated = (list) => list.some((p) => p.name === createdName);
-
       try {
-        let list = toList(await api.get("/projects"));
-
-        // The API saves in the background (202 Accepted), so the new project
-        // may not be in the list yet. Check again, once a second, up to 5 times.
-        let tries = 0;
-        while (createdName && !hasCreated(list) && tries < 5 && !ignore) {
-          setProjects(list);
-          setLoading(false);
-          setNotice(
-            `Creating "${createdName}"... it may take a moment to appear.`,
-          );
-          await wait(1000);
-          tries += 1;
-          list = toList(await api.get("/projects"));
-        }
-
-        if (ignore) return;
-        setProjects(list);
-
-        if (createdName) {
-          setNotice(
-            hasCreated(list)
-              ? `"${createdName}" was created.`
-              : `"${createdName}" is still being processed. Refresh the page in a moment.`,
-          );
-          // Remove ?created=... so a refresh doesn't show the message again
-          window.history.replaceState(null, "", "/projects");
-        }
+        const list = toList(await api.get("/projects"));
+        if (!ignore) setProjects(list);
       } catch (err) {
         if (!ignore) setError(err.message);
       } finally {
@@ -97,6 +74,38 @@ export default function ProjectsPage() {
     }
   }
 
+  // ---------- Create (in a popup) ----------
+  // If this throws (e.g. 422), ProjectForm shows the errors and the popup stays open
+  async function handleCreate(values) {
+    const knownIds = new Set(projects.map((p) => p.id));
+    await api.post("/projects", values);
+    setEditing(null);
+    setNotice(`Creating "${values.name}"... it may take a moment to appear.`);
+
+    // The API saves in the background (202) and doesn't return the new project
+    const found = await waitForNewItem({
+      fetchList: async () => toList(await api.get("/projects")),
+      knownIds,
+      isMatch: (p) => p.name === values.name,
+      isAlive: () => aliveRef.current,
+    });
+    if (!aliveRef.current) return;
+
+    if (found) {
+      setProjects((prev) => [...prev, found]);
+      setNotice(`"${values.name}" was created.`);
+    } else {
+      setNotice(
+        `"${values.name}" was saved. Refresh the page in a moment to see it.`,
+      );
+    }
+  }
+
+  function openCreate() {
+    setNotice("");
+    setEditing("new");
+  }
+
   function openEdit(project) {
     setNotice("");
     setEditing(project);
@@ -119,9 +128,15 @@ export default function ProjectsPage() {
     <div>
       <div className="page-header">
         <h1 className="page-title mb-0">Projects</h1>
-        <Link href="/projects/new" className="btn-primary">
-          + New project
-        </Link>
+        <button
+          type="button"
+          className="btn-primary"
+          onClick={openCreate}
+          aria-haspopup="dialog"
+        >
+          <Plus size={16} aria-hidden="true" />
+          New project
+        </button>
       </div>
 
       {notice ? (
@@ -147,9 +162,14 @@ export default function ProjectsPage() {
       ) : projects.length === 0 ? (
         <div className="empty-state">
           <p className="mb-4 text-muted">No projects yet.</p>
-          <Link href="/projects/new" className="btn-primary">
+          <button
+            type="button"
+            className="btn-primary"
+            onClick={openCreate}
+            aria-haspopup="dialog"
+          >
             Create your first project
-          </Link>
+          </button>
         </div>
       ) : (
         <div className="table-wrap">
@@ -232,12 +252,20 @@ export default function ProjectsPage() {
         </div>
       )}
 
+      {/* Create / edit popup */}
       <Modal
         open={editing !== null}
-        title="Edit project"
+        title={editing === "new" ? "New project" : "Edit project"}
         onClose={() => setEditing(null)}
       >
-        {editing ? (
+        {editing === "new" ? (
+          <ProjectForm
+            inModal
+            onSubmit={handleCreate}
+            onCancel={() => setEditing(null)}
+            submitLabel="Create project"
+          />
+        ) : editing ? (
           <ProjectForm
             inModal
             initialValues={{

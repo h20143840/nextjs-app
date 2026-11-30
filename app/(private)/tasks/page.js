@@ -1,8 +1,8 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { api, toList } from "@/lib/api";
+import { api, toList, getEmail } from "@/lib/api";
 import { formatDate, isOverdue } from "@/lib/format";
 import StatusBadge from "@/components/StatusBadge";
 import Modal from "@/components/Modal";
@@ -11,8 +11,45 @@ import TaskForm, {
   taskToFormValues,
 } from "@/components/TaskForm";
 import { useRowLink } from "@/lib/useRowLink";
-import { Loader2, Pencil, Trash2 } from "lucide-react";
+import { Loader2, Pencil, Plus, Trash2 } from "lucide-react";
 import { useConfirm } from "@/lib/useConfirm";
+import { STATUS_OPTIONS } from "@/lib/taskStatus";
+import { emailOf } from "@/lib/people";
+import { waitForNewItem } from "@/lib/waitForNewItem";
+
+// ---------- Filters ----------
+// Kept in the URL (e.g. /tasks?status=todo&assigned=me&overdue=1),
+// so refresh, Back and shared links keep the same filters.
+const NO_FILTERS = { status: "", project: "", assigned: "", overdue: false };
+
+function filtersFromUrl() {
+  const params = new URLSearchParams(window.location.search);
+  return {
+    status: params.get("status") ?? "",
+    project: params.get("project") ?? "",
+    assigned: params.get("assigned") ?? "",
+    overdue: params.get("overdue") === "1",
+  };
+}
+
+function filtersToUrl(filters) {
+  const params = new URLSearchParams();
+  if (filters.status) params.set("status", filters.status);
+  if (filters.project) params.set("project", filters.project);
+  if (filters.assigned) params.set("assigned", filters.assigned);
+  if (filters.overdue) params.set("overdue", "1");
+  const query = params.toString();
+  return query ? `/tasks?${query}` : "/tasks";
+}
+
+// Sorted, de-duplicated { id, name } list (for the dropdowns)
+function uniqueByName(items) {
+  const map = new Map();
+  for (const item of items) if (item?.id) map.set(item.id, item.name ?? "");
+  return [...map]
+    .map(([id, name]) => ({ id, name }))
+    .sort((a, b) => a.name.localeCompare(b.name));
+}
 
 export default function TasksPage() {
   const [tasks, setTasks] = useState([]);
@@ -21,57 +58,34 @@ export default function TasksPage() {
   const [deletingId, setDeletingId] = useState(null);
   const [deleteError, setDeleteError] = useState("");
 
-  // Edit popup: null = closed, otherwise the task being edited
+  // Popup: null = closed, "new" = creating, otherwise the task being edited
   const [editing, setEditing] = useState(null);
   const [notice, setNotice] = useState("");
   const handleRowClick = useRowLink();
   const [confirm, confirmDialog] = useConfirm();
 
+  const [filters, setFilters] = useState(NO_FILTERS);
+  const [myEmail, setMyEmail] = useState(""); // for the "Me" filter
+
+  // Stops "waiting for the new task" after leaving the page
+  const aliveRef = useRef(true);
+  useEffect(() => {
+    aliveRef.current = true;
+    return () => {
+      aliveRef.current = false;
+    };
+  }, []);
+
   useEffect(() => {
     let ignore = false;
-    const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
     async function load() {
-      // Details of a just-created task, passed from /tasks/new as ?created=...&project=...
-      const params = new URLSearchParams(window.location.search);
-      const createdName = params.get("created");
-      const createdProject = params.get("project");
-      const hasCreated = (list) =>
-        list.some(
-          (t) =>
-            t.name === createdName &&
-            (!createdProject || t.project?.id === createdProject),
-        );
-
       try {
-        let list = toList(await api.get("/tasks"));
-
-        // The API saves in the background (202 Accepted), so the new task
-        // may not be in the list yet. Check again, once a second, up to 5 times.
-        let tries = 0;
-        while (createdName && !hasCreated(list) && tries < 5 && !ignore) {
-          setTasks(list);
-          setLoading(false);
-          setNotice(
-            `Creating "${createdName}"... it may take a moment to appear.`,
-          );
-          await wait(1000);
-          tries += 1;
-          list = toList(await api.get("/tasks"));
-        }
-
+        const list = toList(await api.get("/tasks"));
         if (ignore) return;
         setTasks(list);
-
-        if (createdName) {
-          setNotice(
-            hasCreated(list)
-              ? `"${createdName}" was created.`
-              : `"${createdName}" is still being processed. Refresh the page in a moment.`,
-          );
-          // Remove ?created=... so a refresh doesn't show the message again
-          window.history.replaceState(null, "", "/tasks");
-        }
+        setFilters(filtersFromUrl());
+        setMyEmail(getEmail()?.toLowerCase() ?? "");
       } catch (err) {
         if (!ignore) setError(err.message);
       } finally {
@@ -106,6 +120,50 @@ export default function TasksPage() {
     }
   }
 
+  // Change one or more filters, and put them in the URL (no new history entry)
+  function updateFilters(changes) {
+    const next = { ...filters, ...changes };
+    setFilters(next);
+    window.history.replaceState(null, "", filtersToUrl(next));
+  }
+
+  function clearFilters() {
+    updateFilters(NO_FILTERS);
+  }
+
+  // ---------- Create (in a popup) ----------
+  // If this throws (e.g. 422), TaskForm shows the errors and the popup stays open
+  async function handleCreate(values) {
+    const knownIds = new Set(tasks.map((t) => t.id));
+    await api.post("/tasks", values);
+    setEditing(null);
+    setNotice(`Creating "${values.name}"... it may take a moment to appear.`);
+
+    // The API saves in the background (202) and doesn't return the new task
+    const found = await waitForNewItem({
+      fetchList: async () => toList(await api.get("/tasks")),
+      knownIds,
+      isMatch: (t) =>
+        t.name === values.name && t.project?.id === values.project_id,
+      isAlive: () => aliveRef.current,
+    });
+    if (!aliveRef.current) return;
+
+    if (found) {
+      setTasks((prev) => [...prev, found]);
+      setNotice(`"${values.name}" was created.`);
+    } else {
+      setNotice(
+        `"${values.name}" was saved. Refresh the page in a moment to see it.`,
+      );
+    }
+  }
+
+  function openCreate() {
+    setNotice("");
+    setEditing("new");
+  }
+
   function openEdit(task) {
     setNotice("");
     setEditing(task);
@@ -125,13 +183,41 @@ export default function TasksPage() {
     setNotice(`"${values.name}" was updated.`);
   }
 
+  // ---------- Apply the filters ----------
+  const projectOptions = uniqueByName(tasks.map((t) => t.project));
+  const assigneeOptions = uniqueByName(tasks.map((t) => t.assigned_to));
+  const filtersActive =
+    filters.status || filters.project || filters.assigned || filters.overdue;
+
+  function matchesAssigned(task) {
+    if (!filters.assigned) return true;
+    if (filters.assigned === "me")
+      return myEmail !== "" && emailOf(task.assigned_to) === myEmail;
+    if (filters.assigned === "none") return !task.assigned_to;
+    return task.assigned_to?.id === filters.assigned;
+  }
+
+  const shownTasks = tasks.filter(
+    (t) =>
+      (!filters.status || t.status === filters.status) &&
+      (!filters.project || t.project?.id === filters.project) &&
+      matchesAssigned(t) &&
+      (!filters.overdue || isOverdue(t)),
+  );
+
   return (
     <div>
       <div className="page-header">
         <h1 className="page-title mb-0">Tasks</h1>
-        <Link href="/tasks/new" className="btn-primary">
-          + New task
-        </Link>
+        <button
+          type="button"
+          className="btn-primary"
+          onClick={openCreate}
+          aria-haspopup="dialog"
+        >
+          <Plus size={16} aria-hidden="true" />
+          New task
+        </button>
       </div>
 
       {notice ? (
@@ -157,135 +243,262 @@ export default function TasksPage() {
       ) : tasks.length === 0 ? (
         <div className="empty-state">
           <p className="mb-4 text-muted">No tasks yet.</p>
-          <Link href="/tasks/new" className="btn-primary">
+          <button
+            type="button"
+            className="btn-primary"
+            onClick={openCreate}
+            aria-haspopup="dialog"
+          >
             Create your first task
-          </Link>
+          </button>
         </div>
       ) : (
-        <div className="table-wrap">
-          <table className="data-table">
-            <caption className="sr-only">List of tasks</caption>
-            <thead>
-              <tr>
-                <th scope="col">Task</th>
-                <th scope="col">Status</th>
-                <th scope="col" className="hidden md:table-cell">
+        <>
+          {/* Filter bar */}
+          <section aria-label="Filter tasks" className="mb-4">
+            <div className="grid grid-cols-2 gap-3 sm:flex sm:flex-wrap sm:items-end">
+              <div>
+                <label htmlFor="filter-status" className="label">
+                  Status
+                </label>
+                <select
+                  id="filter-status"
+                  className="input sm:w-40"
+                  value={filters.status}
+                  onChange={(e) => updateFilters({ status: e.target.value })}
+                >
+                  <option value="">All</option>
+                  {STATUS_OPTIONS.map((option) => (
+                    <option key={option.value} value={option.value}>
+                      {option.label}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div>
+                <label htmlFor="filter-project" className="label">
                   Project
-                </th>
-                <th scope="col" className="hidden lg:table-cell">
+                </label>
+                <select
+                  id="filter-project"
+                  className="input sm:w-48"
+                  value={filters.project}
+                  onChange={(e) => updateFilters({ project: e.target.value })}
+                >
+                  <option value="">All</option>
+                  {projectOptions.map((p) => (
+                    <option key={p.id} value={p.id}>
+                      {p.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div>
+                <label htmlFor="filter-assigned" className="label">
                   Assigned to
-                </th>
-                <th scope="col" className="hidden sm:table-cell">
-                  Due
-                </th>
-                <th scope="col" className="text-right">
-                  <span className="sr-only">Actions</span>
-                </th>
-              </tr>
-            </thead>
-            <tbody>
-              {tasks.map((task) => {
-                const overdue = isOverdue(task);
-                return (
-                  <tr
-                    key={task.id}
-                    onClick={(e) => handleRowClick(e, `/tasks/${task.id}`)}
-                    className="cursor-pointer"
-                  >
-                    <td>
-                      <Link href={`/tasks/${task.id}`} className="row-link">
-                        {task.name}
-                      </Link>
-                      {/* Shown on phones, where the Due column is hidden */}
-                      {task.due_date ? (
-                        <p
-                          className={`mt-1 text-xs sm:hidden ${overdue ? "font-medium text-danger" : "text-muted"}`}
-                        >
-                          Due {formatDate(task.due_date)}
-                          {overdue ? " (overdue)" : ""}
-                        </p>
-                      ) : null}
-                    </td>
-                    <td>
-                      <StatusBadge status={task.status} />
-                    </td>
-                    <td className="hidden md:table-cell">
-                      {task.project ? (
-                        <Link
-                          href={`/projects/${task.project.id}`}
-                          className="link"
-                        >
-                          {task.project.name}
-                        </Link>
-                      ) : (
-                        <span className="text-muted">None</span>
-                      )}
-                    </td>
-                    <td className="hidden text-muted lg:table-cell">
-                      {task.assigned_to?.name ?? "Unassigned"}
-                    </td>
-                    <td className="hidden whitespace-nowrap sm:table-cell">
-                      {task.due_date ? (
-                        <span
-                          className={
-                            overdue ? "font-medium text-danger" : "text-muted"
-                          }
-                        >
-                          {formatDate(task.due_date)}
-                          {overdue ? (
-                            <span className="block text-xs">Overdue</span>
-                          ) : null}
-                        </span>
-                      ) : (
-                        <span className="text-muted">None</span>
-                      )}
-                    </td>
-                    <td>
-                      <div className="flex justify-end gap-1">
-                        <button
-                          type="button"
-                          onClick={() => openEdit(task)}
-                          className="icon-btn"
-                          aria-haspopup="dialog"
-                          aria-label={`Edit ${task.name}`}
-                          title="Edit"
-                        >
-                          <Pencil size={18} aria-hidden="true" />
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => handleDelete(task)}
-                          disabled={deletingId === task.id}
-                          className="icon-btn-danger"
-                          aria-label={`Delete ${task.name}`}
-                          title="Delete"
-                        >
-                          {deletingId === task.id ? (
-                            <Loader2
-                              size={18}
-                              aria-hidden="true"
-                              className="motion-safe:animate-spin"
-                            />
-                          ) : (
-                            <Trash2 size={18} aria-hidden="true" />
-                          )}
-                        </button>
-                      </div>
-                    </td>
+                </label>
+                <select
+                  id="filter-assigned"
+                  className="input sm:w-48"
+                  value={filters.assigned}
+                  onChange={(e) => updateFilters({ assigned: e.target.value })}
+                >
+                  <option value="">Anyone</option>
+                  <option value="me">Me</option>
+                  <option value="none">Unassigned</option>
+                  {assigneeOptions.map((u) => (
+                    <option key={u.id} value={u.id}>
+                      {u.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div className="flex min-h-11 items-center gap-2 sm:min-h-[42px]">
+                <input
+                  id="filter-overdue"
+                  type="checkbox"
+                  className="size-5 accent-primary"
+                  checked={filters.overdue}
+                  onChange={(e) => updateFilters({ overdue: e.target.checked })}
+                />
+                <label
+                  htmlFor="filter-overdue"
+                  className="text-sm font-medium text-heading"
+                >
+                  Overdue only
+                </label>
+              </div>
+
+              {filtersActive ? (
+                <button
+                  type="button"
+                  className="btn-secondary col-span-2 sm:col-span-1"
+                  onClick={clearFilters}
+                >
+                  Clear filters
+                </button>
+              ) : null}
+            </div>
+
+            {/* role="status": screen readers hear the new count as filters change */}
+            <p className="mt-3 text-sm text-muted" role="status">
+              {filtersActive
+                ? `Showing ${shownTasks.length} of ${tasks.length} tasks`
+                : `${tasks.length} ${tasks.length === 1 ? "task" : "tasks"}`}
+            </p>
+          </section>
+
+          {shownTasks.length === 0 ? (
+            <div className="empty-state">
+              <p className="mb-4 text-muted">No tasks match these filters.</p>
+              <button
+                type="button"
+                className="btn-secondary"
+                onClick={clearFilters}
+              >
+                Clear filters
+              </button>
+            </div>
+          ) : (
+            <div className="table-wrap">
+              <table className="data-table">
+                <caption className="sr-only">List of tasks</caption>
+                <thead>
+                  <tr>
+                    <th scope="col">Task</th>
+                    <th scope="col">Status</th>
+                    <th scope="col" className="hidden md:table-cell">
+                      Project
+                    </th>
+                    <th scope="col" className="hidden lg:table-cell">
+                      Assigned to
+                    </th>
+                    <th scope="col" className="hidden sm:table-cell">
+                      Due
+                    </th>
+                    <th scope="col" className="text-right">
+                      <span className="sr-only">Actions</span>
+                    </th>
                   </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        </div>
+                </thead>
+                <tbody>
+                  {shownTasks.map((task) => {
+                    const overdue = isOverdue(task);
+                    return (
+                      <tr
+                        key={task.id}
+                        onClick={(e) => handleRowClick(e, `/tasks/${task.id}`)}
+                        className="cursor-pointer"
+                      >
+                        <td>
+                          <Link href={`/tasks/${task.id}`} className="row-link">
+                            {task.name}
+                          </Link>
+                          {/* Shown on phones, where the Due column is hidden */}
+                          {task.due_date ? (
+                            <p
+                              className={`mt-1 text-xs sm:hidden ${overdue ? "font-medium text-danger" : "text-muted"}`}
+                            >
+                              Due {formatDate(task.due_date)}
+                              {overdue ? " (overdue)" : ""}
+                            </p>
+                          ) : null}
+                        </td>
+                        <td>
+                          <StatusBadge status={task.status} />
+                        </td>
+                        <td className="hidden md:table-cell">
+                          {task.project ? (
+                            <Link
+                              href={`/projects/${task.project.id}`}
+                              className="link"
+                            >
+                              {task.project.name}
+                            </Link>
+                          ) : (
+                            <span className="text-muted">None</span>
+                          )}
+                        </td>
+                        <td className="hidden text-muted lg:table-cell">
+                          {task.assigned_to?.name ?? "Unassigned"}
+                        </td>
+                        <td className="hidden whitespace-nowrap sm:table-cell">
+                          {task.due_date ? (
+                            <span
+                              className={
+                                overdue
+                                  ? "font-medium text-danger"
+                                  : "text-muted"
+                              }
+                            >
+                              {formatDate(task.due_date)}
+                              {overdue ? (
+                                <span className="block text-xs">Overdue</span>
+                              ) : null}
+                            </span>
+                          ) : (
+                            <span className="text-muted">None</span>
+                          )}
+                        </td>
+                        <td>
+                          <div className="flex justify-end gap-1">
+                            <button
+                              type="button"
+                              onClick={() => openEdit(task)}
+                              className="icon-btn"
+                              aria-haspopup="dialog"
+                              aria-label={`Edit ${task.name}`}
+                              title="Edit"
+                            >
+                              <Pencil size={18} aria-hidden="true" />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => handleDelete(task)}
+                              disabled={deletingId === task.id}
+                              className="icon-btn-danger"
+                              aria-label={`Delete ${task.name}`}
+                              title="Delete"
+                            >
+                              {deletingId === task.id ? (
+                                <Loader2
+                                  size={18}
+                                  aria-hidden="true"
+                                  className="motion-safe:animate-spin"
+                                />
+                              ) : (
+                                <Trash2 size={18} aria-hidden="true" />
+                              )}
+                            </button>
+                          </div>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </>
       )}
 
+      {/* Create / edit popup */}
       <Modal
         open={editing !== null}
-        title="Edit task"
+        title={editing === "new" ? "New task" : "Edit task"}
         onClose={() => setEditing(null)}
       >
-        {editing ? (
+        {editing === "new" ? (
+          <TaskForm
+            inModal
+            onSubmit={handleCreate}
+            onCancel={() => setEditing(null)}
+            submitLabel="Create task"
+          />
+        ) : editing ? (
           <TaskForm
             inModal
             initialValues={taskToFormValues(editing)}

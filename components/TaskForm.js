@@ -5,7 +5,8 @@ import Link from "next/link";
 import { api, toList, firstErrors } from "@/lib/api";
 import { STATUS_OPTIONS } from "@/lib/taskStatus";
 
-const EMPTY_TASK = {
+// Blank form values; spread this and override, e.g. { ...EMPTY_TASK, project_id }
+export const EMPTY_TASK = {
   project_id: "",
   name: "",
   description: "",
