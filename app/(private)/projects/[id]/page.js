@@ -1,5 +1,6 @@
-import ProjectDetail from "@/components/ProjectDetail";
+import ProjectOverview from "@/components/ProjectOverview";
 
-export default function ProjectDetailPage() {
-  return <ProjectDetail />;
+// /projects/[id] -> Overview tab
+export default function ProjectOverviewPage() {
+  return <ProjectOverview />;
 }

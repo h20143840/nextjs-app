@@ -17,7 +17,7 @@ const MAX_AT_ONCE = 20;
 const oldestFirst = (a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
 
 // The tasks of one project, with quick add (several at once).
-// Used in components/ProjectDetail.js as <ProjectTasks projectId={id} />
+// Used on the Tasks tab: app/(private)/projects/[id]/tasks/page.js
 export default function ProjectTasks({ projectId }) {
   const listPath = `/tasks/projects/${projectId}`;
 
@@ -174,12 +174,12 @@ export default function ProjectTasks({ projectId }) {
             No tasks in this project yet. Add some below.
           </p>
         ) : (
-          // About 6 rows, then the list scrolls; the add box stays visible below
+          // This is the whole Tasks tab, so allow more height (60% of the screen)
           <ul
             ref={listRef}
             tabIndex={0}
             aria-label="Tasks in this project"
-            className="max-h-[22rem] divide-y divide-border overflow-y-auto"
+            className="max-h-[60vh] divide-y divide-border overflow-y-auto"
           >
             {tasks.map((task) => {
               const overdue = isOverdue(task);

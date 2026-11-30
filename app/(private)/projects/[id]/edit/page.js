@@ -1,7 +1,7 @@
-import ProjectDetail from "@/components/ProjectDetail";
+import ProjectOverview from "@/components/ProjectOverview";
 
-// Same page as /projects/[id] — ProjectDetail sees "/edit" in the URL
-// and opens the edit popup
+// /projects/[id]/edit -> Overview tab with the edit popup open
+// (ProjectShell opens the popup because the URL ends in /edit)
 export default function EditProjectPage() {
-  return <ProjectDetail />;
+  return <ProjectOverview />;
 }

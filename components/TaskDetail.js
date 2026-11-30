@@ -140,7 +140,19 @@ export default function TaskDetail() {
   return (
     <div className="space-y-6">
       <Breadcrumbs
-        items={[{ label: "Tasks", href: "/tasks" }, { label: task.name }]}
+        items={
+          task.project
+            ? [
+                { label: "Projects", href: "/projects" },
+                {
+                  label: task.project.name,
+                  href: `/projects/${task.project.id}`,
+                },
+                { label: "Tasks", href: `/projects/${task.project.id}/tasks` },
+                { label: task.name },
+              ]
+            : [{ label: "Tasks", href: "/tasks" }, { label: task.name }]
+        }
       />
 
       {notice ? (
