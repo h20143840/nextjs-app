@@ -72,7 +72,6 @@ Structure
 | MilestoneForm.js
 | MilestoneSection.js
 | Modal.js
-| ProjectDetail.js
 | ProjectForm.js
 | ProjectOverview.js
 | ProjectShell.js
@@ -92,7 +91,6 @@ Structure
 | useAuth.js
 | useConfirm.js
 | usePageTitle.js
-| usePendingQueue.js
 | useRowLink.js
 | users.js
 | waitForNewItem.js
