@@ -1,6 +1,10 @@
 # nextjs-app
 
-nextjs project
+nextjs project link to live app
+https://nextjs-app-seven-sandy.vercel.app/
+
+github
+https://github.com/h20143840/nextjs-app
 
 frameworks
 
