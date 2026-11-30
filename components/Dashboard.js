@@ -213,220 +213,213 @@ export default function Dashboard() {
         ))}
       </dl>
 
-      <div className="grid gap-6 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
-        {/* ---------- Left column ---------- */}
-        <div className="space-y-6">
-          <Panel id="my-tasks-heading" title="My tasks" href="/tasks">
-            {!me ? (
-              <p className="text-sm text-muted">
-                Couldn&apos;t match your login email to a user, so your tasks
-                can&apos;t be shown.
-              </p>
-            ) : myTasks.length === 0 ? (
-              <p className="text-sm text-muted">
-                No open tasks assigned to you.
-              </p>
-            ) : (
-              <ul className="divide-y divide-border">
-                {myTasks.slice(0, LIST_LIMIT).map((task) => (
-                  <TaskRow key={task.id} task={task} today={today} />
-                ))}
-              </ul>
-            )}
-            {myTasks.length > LIST_LIMIT ? (
-              <p className="mt-2 text-sm text-muted">
-                and {myTasks.length - LIST_LIMIT} more
-              </p>
-            ) : null}
-          </Panel>
+      {/* Panels in rows of two. Grid items in the same row stretch to the
+          same height, so the two sides always line up. On phones they stack. */}
+      {/* Row 1: what do I need to do now? */}
+      <div className="grid gap-6 lg:grid-cols-2">
+        <Panel id="my-tasks-heading" title="My tasks" href="/tasks">
+          {!me ? (
+            <p className="text-sm text-muted">
+              Couldn&apos;t match your login email to a user, so your tasks
+              can&apos;t be shown.
+            </p>
+          ) : myTasks.length === 0 ? (
+            <p className="text-sm text-muted">No open tasks assigned to you.</p>
+          ) : (
+            <ul className="divide-y divide-border">
+              {myTasks.slice(0, LIST_LIMIT).map((task) => (
+                <TaskRow key={task.id} task={task} today={today} />
+              ))}
+            </ul>
+          )}
+          {myTasks.length > LIST_LIMIT ? (
+            <p className="mt-2 text-sm text-muted">
+              and {myTasks.length - LIST_LIMIT} more
+            </p>
+          ) : null}
+        </Panel>
 
-          <Panel id="attention-heading" title="Needs attention">
-            {overdueTasks.length === 0 && dueThisWeek.length === 0 ? (
-              <p className="text-sm text-muted">
-                Nothing overdue or due in the next 7 days.
-              </p>
-            ) : (
-              <div className="space-y-4">
-                {overdueTasks.length > 0 ? (
-                  <div>
-                    <h3 className="text-sm font-medium text-danger">
-                      Overdue ({overdueTasks.length})
-                    </h3>
-                    <ul className="divide-y divide-border">
-                      {overdueTasks.slice(0, LIST_LIMIT).map((task) => (
-                        <TaskRow key={task.id} task={task} today={today} />
-                      ))}
-                    </ul>
-                  </div>
-                ) : null}
-                {dueThisWeek.length > 0 ? (
-                  <div>
-                    <h3 className="text-sm font-medium text-heading">
-                      Due in the next 7 days ({dueThisWeek.length})
-                    </h3>
-                    <ul className="divide-y divide-border">
-                      {dueThisWeek.slice(0, LIST_LIMIT).map((task) => (
-                        <TaskRow key={task.id} task={task} today={today} />
-                      ))}
-                    </ul>
-                  </div>
-                ) : null}
-              </div>
-            )}
-          </Panel>
+        <Panel id="attention-heading" title="Needs attention">
+          {overdueTasks.length === 0 && dueThisWeek.length === 0 ? (
+            <p className="text-sm text-muted">
+              Nothing overdue or due in the next 7 days.
+            </p>
+          ) : (
+            <div className="space-y-4">
+              {overdueTasks.length > 0 ? (
+                <div>
+                  <h3 className="text-sm font-medium text-danger">
+                    Overdue ({overdueTasks.length})
+                  </h3>
+                  <ul className="divide-y divide-border">
+                    {overdueTasks.slice(0, LIST_LIMIT).map((task) => (
+                      <TaskRow key={task.id} task={task} today={today} />
+                    ))}
+                  </ul>
+                </div>
+              ) : null}
+              {dueThisWeek.length > 0 ? (
+                <div>
+                  <h3 className="text-sm font-medium text-heading">
+                    Due in the next 7 days ({dueThisWeek.length})
+                  </h3>
+                  <ul className="divide-y divide-border">
+                    {dueThisWeek.slice(0, LIST_LIMIT).map((task) => (
+                      <TaskRow key={task.id} task={task} today={today} />
+                    ))}
+                  </ul>
+                </div>
+              ) : null}
+            </div>
+          )}
+        </Panel>
+      </div>
 
-          <Panel
-            id="progress-heading"
-            title="Project progress"
-            href="/projects"
-          >
-            {projectProgress.length === 0 ? (
-              <p className="text-sm text-muted">No projects yet.</p>
-            ) : (
-              <ul className="space-y-4">
-                {projectProgress
-                  .slice(0, LIST_LIMIT)
-                  .map(({ project, total, done }) => {
-                    const percent = total
-                      ? Math.round((done / total) * 100)
-                      : 0;
-                    return (
-                      <li key={project.id}>
-                        <div className="flex flex-wrap items-baseline justify-between gap-x-4">
-                          <Link
-                            href={`/projects/${project.id}`}
-                            className="row-link"
-                          >
-                            {project.name}
-                          </Link>
-                          <span className="text-sm text-muted">
-                            {total === 0
-                              ? "No tasks"
-                              : `${done} of ${total} done (${percent}%)`}
-                          </span>
-                        </div>
-                        <div
-                          className="mt-1 h-2 w-full bg-border"
-                          aria-hidden="true"
-                        >
-                          <div
-                            className="h-2 bg-primary"
-                            style={{ width: `${percent}%` }}
-                          />
-                        </div>
-                      </li>
-                    );
-                  })}
-              </ul>
-            )}
-          </Panel>
-        </div>
-
-        {/* ---------- Right column ---------- */}
-        <div className="space-y-6">
-          <Panel id="status-heading" title="Tasks by status">
-            {tasks.length === 0 ? (
-              <p className="text-sm text-muted">No tasks yet.</p>
-            ) : (
-              // Each bar is labelled with its status and count, so the
-              // numbers never rely on colour alone
-              <ul className="space-y-3">
-                {statusCounts.map((s) => (
-                  <li key={s.value}>
-                    <div className="flex justify-between text-sm">
-                      <span className="text-body">{s.label}</span>
-                      <span className="font-medium text-heading">
-                        {s.count}
-                      </span>
-                    </div>
-                    <div
-                      className="mt-1 h-2 w-full bg-border"
-                      aria-hidden="true"
-                      title={`${s.label}: ${s.count}`}
-                    >
-                      <div
-                        className="h-2 bg-primary"
-                        style={{
-                          width: `${(s.count / maxStatusCount) * 100}%`,
-                        }}
-                      />
-                    </div>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </Panel>
-
-          <Panel id="milestones-heading" title="Upcoming milestones">
-            {upcomingMilestones.length === 0 ? (
-              <p className="text-sm text-muted">No upcoming milestones.</p>
-            ) : (
-              <ul className="divide-y divide-border">
-                {upcomingMilestones.slice(0, LIST_LIMIT).map((m) => {
-                  const due = m.due_date?.slice(0, 10);
-                  const overdue = due && due < today;
+      {/* Row 2: how are things going? */}
+      <div className="grid gap-6 lg:grid-cols-2">
+        <Panel id="progress-heading" title="Project progress" href="/projects">
+          {projectProgress.length === 0 ? (
+            <p className="text-sm text-muted">No projects yet.</p>
+          ) : (
+            <ul className="space-y-4">
+              {projectProgress
+                .slice(0, LIST_LIMIT)
+                .map(({ project, total, done }) => {
+                  const percent = total ? Math.round((done / total) * 100) : 0;
                   return (
-                    <li key={m.id} className="py-2">
-                      <Link
-                        href={`/projects/${m.project_id}/milestones`}
-                        className="row-link break-words"
-                      >
-                        {m.title}
-                      </Link>
-                      <p className="flex flex-wrap justify-between gap-x-3 text-sm text-muted">
-                        <span>{projectNames.get(m.project_id) ?? ""}</span>
-                        <span
-                          className={
-                            overdue ? "font-medium text-danger" : undefined
-                          }
+                    <li key={project.id}>
+                      <div className="flex flex-wrap items-baseline justify-between gap-x-4">
+                        <Link
+                          href={`/projects/${project.id}`}
+                          className="row-link"
                         >
-                          {due ? formatDate(m.due_date) : "No due date"}
-                          {overdue ? " (overdue)" : ""}
-                        </span>
-                      </p>
-                    </li>
-                  );
-                })}
-              </ul>
-            )}
-          </Panel>
-
-          <Panel id="comments-heading" title="Recent comments">
-            {recentComments.length === 0 ? (
-              <p className="text-sm text-muted">No comments yet.</p>
-            ) : (
-              <ul className="divide-y divide-border">
-                {recentComments.map((c) => {
-                  const isTask = c.commentable?.type?.toLowerCase() === "task";
-                  const targetId = c.commentable?.id;
-                  const href = isTask
-                    ? `/tasks/${targetId}`
-                    : `/projects/${targetId}`;
-                  const targetName = isTask
-                    ? taskNames.get(targetId)
-                    : projectNames.get(targetId);
-                  return (
-                    <li key={c.id} className="py-2 text-sm">
-                      <p className="text-muted">
-                        <span className="font-medium text-heading">
-                          {c.user?.name ?? "Someone"}
-                        </span>{" "}
-                        on{" "}
-                        <Link href={href} className="link">
-                          {targetName ?? (isTask ? "a task" : "a project")}
+                          {project.name}
                         </Link>
-                        {c.created?.human ? ` · ${c.created.human}` : ""}
-                      </p>
-                      <p className="mt-0.5 line-clamp-2 break-words text-body">
-                        {c.content}
-                      </p>
+                        <span className="text-sm text-muted">
+                          {total === 0
+                            ? "No tasks"
+                            : `${done} of ${total} done (${percent}%)`}
+                        </span>
+                      </div>
+                      <div
+                        className="mt-1 h-2 w-full bg-border"
+                        aria-hidden="true"
+                      >
+                        <div
+                          className="h-2 bg-primary"
+                          style={{ width: `${percent}%` }}
+                        />
+                      </div>
                     </li>
                   );
                 })}
-              </ul>
-            )}
-          </Panel>
-        </div>
+            </ul>
+          )}
+        </Panel>
+
+        <Panel id="status-heading" title="Tasks by status">
+          {tasks.length === 0 ? (
+            <p className="text-sm text-muted">No tasks yet.</p>
+          ) : (
+            // Each bar is labelled with its status and count, so the
+            // numbers never rely on colour alone
+            <ul className="space-y-3">
+              {statusCounts.map((s) => (
+                <li key={s.value}>
+                  <div className="flex justify-between text-sm">
+                    <span className="text-body">{s.label}</span>
+                    <span className="font-medium text-heading">{s.count}</span>
+                  </div>
+                  <div
+                    className="mt-1 h-2 w-full bg-border"
+                    aria-hidden="true"
+                    title={`${s.label}: ${s.count}`}
+                  >
+                    <div
+                      className="h-2 bg-primary"
+                      style={{
+                        width: `${(s.count / maxStatusCount) * 100}%`,
+                      }}
+                    />
+                  </div>
+                </li>
+              ))}
+            </ul>
+          )}
+        </Panel>
+      </div>
+
+      {/* Row 3: what's coming up, and what's new? */}
+      <div className="grid gap-6 lg:grid-cols-2">
+        <Panel id="milestones-heading" title="Upcoming milestones">
+          {upcomingMilestones.length === 0 ? (
+            <p className="text-sm text-muted">No upcoming milestones.</p>
+          ) : (
+            <ul className="divide-y divide-border">
+              {upcomingMilestones.slice(0, LIST_LIMIT).map((m) => {
+                const due = m.due_date?.slice(0, 10);
+                const overdue = due && due < today;
+                return (
+                  <li key={m.id} className="py-2">
+                    <Link
+                      href={`/projects/${m.project_id}/milestones`}
+                      className="row-link break-words"
+                    >
+                      {m.title}
+                    </Link>
+                    <p className="flex flex-wrap justify-between gap-x-3 text-sm text-muted">
+                      <span>{projectNames.get(m.project_id) ?? ""}</span>
+                      <span
+                        className={
+                          overdue ? "font-medium text-danger" : undefined
+                        }
+                      >
+                        {due ? formatDate(m.due_date) : "No due date"}
+                        {overdue ? " (overdue)" : ""}
+                      </span>
+                    </p>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+        </Panel>
+
+        <Panel id="comments-heading" title="Recent comments">
+          {recentComments.length === 0 ? (
+            <p className="text-sm text-muted">No comments yet.</p>
+          ) : (
+            <ul className="divide-y divide-border">
+              {recentComments.map((c) => {
+                const isTask = c.commentable?.type?.toLowerCase() === "task";
+                const targetId = c.commentable?.id;
+                const href = isTask
+                  ? `/tasks/${targetId}`
+                  : `/projects/${targetId}`;
+                const targetName = isTask
+                  ? taskNames.get(targetId)
+                  : projectNames.get(targetId);
+                return (
+                  <li key={c.id} className="py-2 text-sm">
+                    <p className="text-muted">
+                      <span className="font-medium text-heading">
+                        {c.user?.name ?? "Someone"}
+                      </span>{" "}
+                      on{" "}
+                      <Link href={href} className="link">
+                        {targetName ?? (isTask ? "a task" : "a project")}
+                      </Link>
+                      {c.created?.human ? ` · ${c.created.human}` : ""}
+                    </p>
+                    <p className="mt-0.5 line-clamp-2 break-words text-body">
+                      {c.content}
+                    </p>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+        </Panel>
       </div>
     </div>
   );
