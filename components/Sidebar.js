@@ -2,9 +2,24 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
+import Image from "next/image";
+import { Menu, X } from "lucide-react";
 import { usePathname, useRouter } from "next/navigation";
 import { logout } from "@/lib/api";
 import { useIsLoggedIn } from "@/lib/useAuth";
+
+// Logo + name, used in the mobile top bar and the sidebar.
+// alt="" because the name is written right next to it (no need to read it twice).
+function Brand({ size }) {
+  return (
+    <>
+      <Image src="/logo.svg" alt="" width={size} height={size} />
+      <span>
+        My<span className="text-accent">JamJar</span>
+      </span>
+    </>
+  );
+}
 
 const links = [
   { href: "/", label: "Dashboard", public: true },
@@ -59,10 +74,10 @@ export default function Sidebar() {
       <header className="sticky top-0 z-30 flex items-center justify-between bg-sidebar px-4 py-3 md:hidden">
         <Link
           href="/"
-          className="rounded text-lg font-bold text-white"
+          className="flex items-center gap-2 text-lg font-bold text-white"
           onClick={closeMenu}
         >
-          My<span className="text-accent">JamJar</span>
+          <Brand size={28} />
         </Link>
         <button
           type="button"
@@ -70,9 +85,9 @@ export default function Sidebar() {
           aria-label="Open menu"
           aria-expanded={menuOpen}
           aria-controls="sidebar"
-          className="rounded-lg p-2 text-2xl leading-none text-white hover:bg-sidebar-hover"
+          className="p-2 text-white hover:bg-sidebar-hover"
         >
-          ☰
+          <Menu size={24} aria-hidden="true" />
         </button>
       </header>
 
@@ -95,18 +110,18 @@ export default function Sidebar() {
         <div className="mb-8 flex items-center justify-between">
           <Link
             href="/"
-            className="rounded px-2 text-xl font-bold text-white"
+            className="flex items-center gap-2 px-2 text-xl font-bold text-white"
             onClick={closeMenu}
           >
-            My<span className="text-accent">JamJar</span>
+            <Brand size={32} />
           </Link>
           <button
             type="button"
             onClick={closeMenu}
             aria-label="Close menu"
-            className="rounded-lg p-2 text-xl leading-none text-white hover:bg-sidebar-hover md:hidden"
+            className="p-2 text-white hover:bg-sidebar-hover md:hidden"
           >
-            ✕
+            <X size={22} aria-hidden="true" />
           </button>
         </div>
 

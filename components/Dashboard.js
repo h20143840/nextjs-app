@@ -4,12 +4,12 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { api, toList, getEmail } from "@/lib/api";
 import { formatDate, isOverdue, todayString } from "@/lib/format";
-import { STATUS_OPTIONS } from "@/lib/taskStatus";
 import { emailOf } from "@/lib/people";
+import { fetchAllUsers } from "@/lib/users";
 import StatusBadge from "@/components/StatusBadge";
 
-// How many rows each list shows
-const LIST_LIMIT = 5;
+// How many rows each list shows (kept small so the dashboard fits on one screen)
+const LIST_LIMIT = 4;
 
 // "2026-11-30" + 7 days -> "2026-12-07" (local time, same format as todayString)
 function addDays(dateString, days) {
@@ -74,7 +74,7 @@ function TaskRow({ task, today }) {
 }
 
 // Logged-in home page: totals, my tasks, what needs attention, progress,
-// milestones and recent comments. All data loads at once with Promise.all.
+// and recent comments. All data loads at once with Promise.all.
 export default function Dashboard() {
   const [data, setData] = useState(null);
   const [error, setError] = useState("");
@@ -84,19 +84,16 @@ export default function Dashboard() {
 
     async function load() {
       try {
-        const [projects, tasks, milestones, comments, users] =
-          await Promise.all([
-            api.get("/projects"),
-            api.get("/tasks"),
-            api.get("/milestones"),
-            api.get("/comments"),
-            api.get("/users"),
-          ]);
+        const [projects, tasks, comments, users] = await Promise.all([
+          api.get("/projects"),
+          api.get("/tasks"),
+          api.get("/comments"),
+          fetchAllUsers(), // every page, so "me" is always found
+        ]);
         if (ignore) return;
         setData({
           projects: toList(projects),
           tasks: toList(tasks),
-          milestones: toList(milestones),
           comments: toList(comments),
           users: toList(users),
           myEmail: getEmail()?.toLowerCase() ?? "",
@@ -129,7 +126,7 @@ export default function Dashboard() {
   }
 
   // ---------- Work out the numbers ----------
-  const { projects, tasks, milestones, comments, users, myEmail } = data;
+  const { projects, tasks, comments, users, myEmail } = data;
   const today = todayString();
   const weekEnd = addDays(today, 7);
 
@@ -144,16 +141,17 @@ export default function Dashboard() {
       return due && due >= today && due <= weekEnd;
     })
     .sort(byDueDate);
+  // "Needs attention" shows at most LIST_LIMIT rows in total: overdue first,
+  // then due this week fills any remaining space (the headings show full counts)
+  const overdueShown = overdueTasks.slice(0, LIST_LIMIT);
+  const dueSoonShown = dueThisWeek.slice(
+    0,
+    Math.max(0, LIST_LIMIT - overdueShown.length),
+  );
+
   const myTasks = me
     ? openTasks.filter((t) => t.assigned_to?.id === me.id).sort(byDueDate)
     : [];
-
-  // Tasks by status, in the app's usual order (To do, In progress, Done)
-  const statusCounts = STATUS_OPTIONS.map((option) => ({
-    ...option,
-    count: tasks.filter((t) => t.status === option.value).length,
-  }));
-  const maxStatusCount = Math.max(1, ...statusCounts.map((s) => s.count));
 
   // Progress per project (projects with the most open tasks first)
   const projectProgress = projects
@@ -164,11 +162,8 @@ export default function Dashboard() {
     })
     .sort((a, b) => b.total - b.done - (a.total - a.done));
 
-  // Upcoming milestones (not completed), with their project's name
+  // Project names by id (for the comment links)
   const projectNames = new Map(projects.map((p) => [p.id, p.name]));
-  const upcomingMilestones = milestones
-    .filter((m) => !m.completed_at)
-    .sort(byDueDate);
 
   // Recent comments, with a link to what they're on
   const taskNames = new Map(tasks.map((t) => [t.id, t.name]));
@@ -213,8 +208,9 @@ export default function Dashboard() {
         ))}
       </dl>
 
-      {/* Panels in rows of two. Grid items in the same row stretch to the
-          same height, so the two sides always line up. On phones they stack. */}
+      {/* Two rows of two panels. Grid items in the same row stretch to the
+          same height, so the sides line up and the whole thing is a rectangle.
+          On phones they stack. */}
       {/* Row 1: what do I need to do now? */}
       <div className="grid gap-6 lg:grid-cols-2">
         <Panel id="my-tasks-heading" title="My tasks" href="/tasks">
@@ -252,7 +248,7 @@ export default function Dashboard() {
                     Overdue ({overdueTasks.length})
                   </h3>
                   <ul className="divide-y divide-border">
-                    {overdueTasks.slice(0, LIST_LIMIT).map((task) => (
+                    {overdueShown.map((task) => (
                       <TaskRow key={task.id} task={task} today={today} />
                     ))}
                   </ul>
@@ -263,11 +259,14 @@ export default function Dashboard() {
                   <h3 className="text-sm font-medium text-heading">
                     Due in the next 7 days ({dueThisWeek.length})
                   </h3>
-                  <ul className="divide-y divide-border">
-                    {dueThisWeek.slice(0, LIST_LIMIT).map((task) => (
-                      <TaskRow key={task.id} task={task} today={today} />
-                    ))}
-                  </ul>
+                  {/* Hidden when the overdue list already used all the rows */}
+                  {dueSoonShown.length > 0 ? (
+                    <ul className="divide-y divide-border">
+                      {dueSoonShown.map((task) => (
+                        <TaskRow key={task.id} task={task} today={today} />
+                      ))}
+                    </ul>
+                  ) : null}
                 </div>
               ) : null}
             </div>
@@ -275,7 +274,7 @@ export default function Dashboard() {
         </Panel>
       </div>
 
-      {/* Row 2: how are things going? */}
+      {/* Row 2: how are projects going, and what's new? */}
       <div className="grid gap-6 lg:grid-cols-2">
         <Panel id="progress-heading" title="Project progress" href="/projects">
           {projectProgress.length === 0 ? (
@@ -313,74 +312,6 @@ export default function Dashboard() {
                     </li>
                   );
                 })}
-            </ul>
-          )}
-        </Panel>
-
-        <Panel id="status-heading" title="Tasks by status">
-          {tasks.length === 0 ? (
-            <p className="text-sm text-muted">No tasks yet.</p>
-          ) : (
-            // Each bar is labelled with its status and count, so the
-            // numbers never rely on colour alone
-            <ul className="space-y-3">
-              {statusCounts.map((s) => (
-                <li key={s.value}>
-                  <div className="flex justify-between text-sm">
-                    <span className="text-body">{s.label}</span>
-                    <span className="font-medium text-heading">{s.count}</span>
-                  </div>
-                  <div
-                    className="mt-1 h-2 w-full bg-border"
-                    aria-hidden="true"
-                    title={`${s.label}: ${s.count}`}
-                  >
-                    <div
-                      className="h-2 bg-primary"
-                      style={{
-                        width: `${(s.count / maxStatusCount) * 100}%`,
-                      }}
-                    />
-                  </div>
-                </li>
-              ))}
-            </ul>
-          )}
-        </Panel>
-      </div>
-
-      {/* Row 3: what's coming up, and what's new? */}
-      <div className="grid gap-6 lg:grid-cols-2">
-        <Panel id="milestones-heading" title="Upcoming milestones">
-          {upcomingMilestones.length === 0 ? (
-            <p className="text-sm text-muted">No upcoming milestones.</p>
-          ) : (
-            <ul className="divide-y divide-border">
-              {upcomingMilestones.slice(0, LIST_LIMIT).map((m) => {
-                const due = m.due_date?.slice(0, 10);
-                const overdue = due && due < today;
-                return (
-                  <li key={m.id} className="py-2">
-                    <Link
-                      href={`/projects/${m.project_id}/milestones`}
-                      className="row-link break-words"
-                    >
-                      {m.title}
-                    </Link>
-                    <p className="flex flex-wrap justify-between gap-x-3 text-sm text-muted">
-                      <span>{projectNames.get(m.project_id) ?? ""}</span>
-                      <span
-                        className={
-                          overdue ? "font-medium text-danger" : undefined
-                        }
-                      >
-                        {due ? formatDate(m.due_date) : "No due date"}
-                        {overdue ? " (overdue)" : ""}
-                      </span>
-                    </p>
-                  </li>
-                );
-              })}
             </ul>
           )}
         </Panel>

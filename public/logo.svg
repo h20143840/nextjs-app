@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" role="img" aria-label="MyJamJar">
+  <!-- Lid -->
+  <rect x="8" y="3" width="16" height="5" fill="#38bdf8"/>
+  <!-- Neck -->
+  <rect x="11" y="8" width="10" height="3" fill="#0284c7"/>
+  <!-- Jar body -->
+  <rect x="6" y="11" width="20" height="18" fill="#0369a1"/>
+  <!-- Label -->
+  <rect x="10" y="16" width="12" height="7" fill="#e0f2fe"/>
+</svg>

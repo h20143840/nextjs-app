@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import Image from "next/image";
 import { useIsLoggedIn } from "@/lib/useAuth";
 import Dashboard from "@/components/Dashboard";
 
@@ -17,6 +18,8 @@ export default function HomeContent() {
     <Dashboard />
   ) : (
     <section className="card flex flex-col items-center gap-6 text-center sm:p-12">
+      {/* alt="" because the heading right below says the name */}
+      <Image src="/logo.svg" alt="" width={72} height={72} />
       <h1 className="text-3xl font-bold text-heading sm:text-4xl">
         Welcome to My<span className="text-primary">JamJar</span>
       </h1>
