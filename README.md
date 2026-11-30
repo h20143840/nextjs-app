@@ -29,9 +29,6 @@ Structure
 | | | | layout.js
 | | | | page.js
 | | | |  
-| | | +---new
-| | | | page.js
-| | | |  
 | | | \---[id]
 | | | | layout.js
 | | | | page.js
@@ -47,9 +44,6 @@ Structure
 | | |  
 | | +---tasks
 | | | | layout.js
-| | | | page.js
-| | | |  
-| | | +---new
 | | | | page.js
 | | | |  
 | | | \---[id]
@@ -122,3 +116,63 @@ components are reusable ui
 files within lib are shared logic and hook.
 
 api documentation https://documenter.getpostman.com/view/30237461/2sBY4HT3hk
+
+useage of postman docs
+
+pages that use api commands
+
+app/(private)/projects/page.js
+get/post/ projects
+delete/put/ projects/id
+
+app/(private)/tasks/page.js
+get/post/ tasks
+put/delete/ tasks/id
+
+app/(private)/users/page.js
+get/ tasks
+
+components/ProjectShell.js
+get/put/delete/ projects/id
+
+components/ProjectOverview.js
+get/ tasks/projects/id
+get/ milestones/projects/id
+
+components/ProjectTasks.js
+get/ tasks/projects/id
+post/ tasks
+
+components/MilestoneSection.js
+get/ milestones/projects/id
+post/ milestones
+put/delete/ milestones/id
+
+components/TaskDetail.js
+get/put/delete/ tasks/id
+
+components/ChecklistSection.js
+get/ tasks/id
+post/ checklist-items
+put/delete/ checklist-items/id
+
+components/CommentSection.js
+get/ comments/tasks/id or comments/projects/id
+post/ comments
+put/delete/ comments/id
+
+components/Dashboard.js
+get/ projects
+get/ tasks
+get/ comments
+
+components/TaskForm.js
+get/ projects
+get/ users
+
+lib/users.js
+get/ users
+
+lib/api.js
+post/ auth/login
+post/ auth/logout
