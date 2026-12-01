@@ -96,13 +96,15 @@ export default function Sidebar() {
     };
   }, [menuOpen]);
 
-  // Go to the login page FIRST, and log out there (it sees ?logout=1).
+  // Go to the login page FIRST, and log out there.
   // If we cleared the token here, the page you're on would flash its
   // "Please log in" card before the navigation finished.
+  // The flag tells the login page to finish logging out (see app/login/page.js).
   // replace (not push): Back won't return to the page you logged out from.
   function handleLogout() {
     closeMenu();
-    router.replace("/login?logout=1");
+    sessionStorage.setItem("loggingOut", "1");
+    router.replace("/login");
   }
 
   return (

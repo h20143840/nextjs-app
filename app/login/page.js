@@ -1,10 +1,27 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { login } from "@/lib/api";
+import { login, logout } from "@/lib/api";
 import { useIsLoggedIn } from "@/lib/useAuth";
+
+// ---------- Logging out ----------
+// The Sidebar saves sessionStorage "loggingOut" = "1", then comes here.
+// This page then logs out, so the page you were on never sees the token
+// disappear (which used to flash its "Please log in" card).
+// Read with useSyncExternalStore (like useIsLoggedIn): false on the server,
+// the real value in the browser, and re-read on every "auth-change" event.
+const LOGGING_OUT_KEY = "loggingOut";
+
+function subscribe(onChange) {
+  window.addEventListener("auth-change", onChange);
+  return () => window.removeEventListener("auth-change", onChange);
+}
+
+function readLoggingOut() {
+  return sessionStorage.getItem(LOGGING_OUT_KEY) === "1";
+}
 
 export default function LoginPage() {
   const router = useRouter();
@@ -15,6 +32,28 @@ export default function LoginPage() {
   const [message, setMessage] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [justLoggedIn, setJustLoggedIn] = useState(false);
+
+  const loggingOut = useSyncExternalStore(
+    subscribe,
+    readLoggingOut,
+    () => false,
+  );
+
+  // Finish logging out here, after leaving the page you were on
+  useEffect(() => {
+    if (!loggingOut) return;
+
+    async function finishLogout() {
+      await logout(); // tells the API, then always clears the token
+      // Only now remove the flag. Until this point the page keeps showing
+      // "Logging out...", even if it re-renders in the meantime.
+      sessionStorage.removeItem(LOGGING_OUT_KEY);
+      // Tell useSyncExternalStore to read the flag again -> the form appears
+      window.dispatchEvent(new Event("auth-change"));
+    }
+
+    finishLogout();
+  }, [loggingOut]);
 
   // Update the field being typed in, and clear its error
   function handleChange(e) {
@@ -65,6 +104,14 @@ export default function LoginPage() {
         setMessage(err.message);
       }
     }
+  }
+
+  if (loggingOut) {
+    return (
+      <div className="card mx-auto max-w-md text-center" role="status">
+        <p className="text-muted">Logging out...</p>
+      </div>
+    );
   }
 
   // Ternary: already logged in? Show a message instead of the form.
