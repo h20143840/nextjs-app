@@ -5,8 +5,10 @@ import Link from "next/link";
 import Image from "next/image";
 import { Menu, X } from "lucide-react";
 import { usePathname, useRouter } from "next/navigation";
-import { logout } from "@/lib/api";
+import { logout, getEmail } from "@/lib/api";
 import { useIsLoggedIn } from "@/lib/useAuth";
+import { fetchAllUsers } from "@/lib/users";
+import { emailOf, initials } from "@/lib/people";
 
 // Logo + name, used in the mobile top bar and the sidebar.
 // alt="" because the name is written right next to it (no need to read it twice).
@@ -34,6 +36,41 @@ export default function Sidebar() {
   const isLoggedIn = useIsLoggedIn();
   const [menuOpen, setMenuOpen] = useState(false);
   const [loggingOut, setLoggingOut] = useState(false);
+
+  // The logged-in user, for the card above Log out: { email, user }.
+  // There is no "current user" endpoint, so we find the user whose email
+  // matches the one saved at login. `user` stays null if no match is found.
+  const [me, setMe] = useState(null);
+
+  useEffect(() => {
+    if (!isLoggedIn) return;
+    let ignore = false;
+
+    async function loadMe() {
+      const email = getEmail()?.toLowerCase() ?? "";
+      try {
+        const users = await fetchAllUsers();
+        if (!ignore) {
+          setMe({
+            email,
+            user: users.find((u) => emailOf(u) === email) ?? null,
+          });
+        }
+      } catch {
+        // Couldn't load users: the card falls back to showing the email
+        if (!ignore) setMe({ email, user: null });
+      }
+    }
+
+    loadMe();
+    return () => {
+      ignore = true;
+    };
+  }, [isLoggedIn]);
+
+  // Only trust `me` if it belongs to the account logged in right now
+  const currentEmail = isLoggedIn ? (getEmail()?.toLowerCase() ?? "") : "";
+  const myCard = me && me.email === currentEmail ? me : null;
 
   function isActive(href) {
     return href === "/" ? pathname === "/" : pathname.startsWith(href);
@@ -158,6 +195,30 @@ export default function Sidebar() {
             })}
           </ul>
         </nav>
+
+        {/* Who's logged in (initials + name + email), above the Log out button */}
+        {isLoggedIn ? (
+          <div className="mb-3 flex items-center gap-3 border-t border-sidebar-hover px-2 pt-4">
+            <div
+              className="flex size-10 shrink-0 items-center justify-center bg-sky-100 text-sm font-semibold text-sky-800"
+              aria-hidden="true"
+            >
+              {myCard?.user ? initials(myCard.user.name) : "?"}
+            </div>
+            <div className="min-w-0">
+              <p className="sr-only">Logged in as</p>
+              <p className="truncate font-medium text-white">
+                {myCard?.user?.name ?? (myCard ? "Logged in" : "Loading...")}
+              </p>
+              <p
+                className="truncate text-xs text-sidebar-text"
+                title={currentEmail}
+              >
+                {currentEmail}
+              </p>
+            </div>
+          </div>
+        ) : null}
 
         {isLoggedIn ? (
           <button
