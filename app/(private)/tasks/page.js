@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { api, toList, getEmail } from "@/lib/api";
 import { formatDate, isOverdue } from "@/lib/format";
-import StatusBadge from "@/components/StatusBadge";
+import StatusSelect, { saveTaskStatus } from "@/components/StatusSelect";
 import Modal from "@/components/Modal";
 import TaskForm, {
   applyTaskUpdate,
@@ -13,7 +13,7 @@ import TaskForm, {
 import { useRowLink } from "@/lib/useRowLink";
 import { Loader2, Pencil, Plus, Trash2 } from "lucide-react";
 import { useConfirm } from "@/lib/useConfirm";
-import { STATUS_OPTIONS } from "@/lib/taskStatus";
+import { STATUS_OPTIONS, statusLabel } from "@/lib/taskStatus";
 import { emailOf } from "@/lib/people";
 import { waitForNewItem } from "@/lib/waitForNewItem";
 
@@ -57,6 +57,8 @@ export default function TasksPage() {
   const [error, setError] = useState("");
   const [deletingId, setDeletingId] = useState(null);
   const [deleteError, setDeleteError] = useState("");
+  const [savingStatusId, setSavingStatusId] = useState(null);
+  const [statusError, setStatusError] = useState("");
 
   // Popup: null = closed, "new" = creating, otherwise the task being edited
   const [editing, setEditing] = useState(null);
@@ -117,6 +119,34 @@ export default function TasksPage() {
       setDeleteError(err.message);
     } finally {
       setDeletingId(null);
+    }
+  }
+
+  // ---------- Change status from the badge dropdown ----------
+  // Shows the new status straight away, and puts it back if the save fails
+  async function handleStatusChange(task, status) {
+    const previous = task.status;
+    setStatusError("");
+    setNotice("");
+    setSavingStatusId(task.id);
+    setTasks((prev) =>
+      prev.map((t) => (t.id === task.id ? { ...t, status } : t)),
+    );
+    try {
+      await saveTaskStatus(task, status);
+      // With a status filter on, the row disappears: say where it went
+      if (filters.status && filters.status !== status) {
+        setNotice(`"${task.name}" moved to ${statusLabel(status)}.`);
+      }
+    } catch (err) {
+      setTasks((prev) =>
+        prev.map((t) => (t.id === task.id ? { ...t, status: previous } : t)),
+      );
+      setStatusError(
+        `Could not change the status of "${task.name}": ${err.message}`,
+      );
+    } finally {
+      setSavingStatusId(null);
     }
   }
 
@@ -233,6 +263,12 @@ export default function TasksPage() {
       {notice ? (
         <p className="alert-success" role="status">
           {notice}
+        </p>
+      ) : null}
+
+      {statusError ? (
+        <p className="alert-error" role="alert">
+          {statusError}
         </p>
       ) : null}
 
@@ -420,7 +456,13 @@ export default function TasksPage() {
                           ) : null}
                         </td>
                         <td>
-                          <StatusBadge status={task.status} />
+                          <StatusSelect
+                            task={task}
+                            onChange={(status) =>
+                              handleStatusChange(task, status)
+                            }
+                            disabled={savingStatusId === task.id}
+                          />
                         </td>
                         <td className="hidden md:table-cell">
                           {task.project ? (

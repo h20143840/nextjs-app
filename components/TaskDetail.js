@@ -6,7 +6,7 @@ import { useParams, usePathname, useRouter } from "next/navigation";
 import { api, toItem } from "@/lib/api";
 import { formatDate, isOverdue } from "@/lib/format";
 import { usePageTitle } from "@/lib/usePageTitle";
-import StatusBadge from "@/components/StatusBadge";
+import StatusSelect, { saveTaskStatus } from "@/components/StatusSelect";
 import ChecklistSection from "@/components/ChecklistSection";
 import CommentSection from "@/components/CommentSection";
 import Modal from "@/components/Modal";
@@ -31,6 +31,8 @@ export default function TaskDetail() {
   const [deleting, setDeleting] = useState(false);
   const [deleteError, setDeleteError] = useState("");
   const [notice, setNotice] = useState("");
+  const [savingStatus, setSavingStatus] = useState(false);
+  const [statusError, setStatusError] = useState("");
 
   // The URL is the "state" for the popup
   const editOpen = pathname.endsWith("/edit");
@@ -109,6 +111,23 @@ export default function TaskDetail() {
     setNotice("Task updated.");
   }
 
+  // Change status from the badge dropdown: shown straight away, undone if the save fails
+  async function handleStatusChange(status) {
+    const previous = task.status;
+    setStatusError("");
+    setNotice("");
+    setSavingStatus(true);
+    setTask((prev) => ({ ...prev, status }));
+    try {
+      await saveTaskStatus(task, status);
+    } catch (err) {
+      setTask((prev) => ({ ...prev, status: previous }));
+      setStatusError(`Could not change the status: ${err.message}`);
+    } finally {
+      setSavingStatus(false);
+    }
+  }
+
   if (loading) {
     return (
       <p className="text-muted" role="status">
@@ -161,6 +180,12 @@ export default function TaskDetail() {
         </p>
       ) : null}
 
+      {statusError ? (
+        <p className="alert-error" role="alert">
+          {statusError}
+        </p>
+      ) : null}
+
       {deleteError ? (
         <p className="alert-error" role="alert">
           {deleteError}
@@ -178,7 +203,11 @@ export default function TaskDetail() {
             <div className="mb-4 flex flex-wrap items-start justify-between gap-4">
               <div>
                 <h1 className="page-title mb-2">{task.name}</h1>
-                <StatusBadge status={task.status} />
+                <StatusSelect
+                  task={task}
+                  onChange={handleStatusChange}
+                  disabled={savingStatus}
+                />
               </div>
               <div className="flex gap-1">
                 <button
