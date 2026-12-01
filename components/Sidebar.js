@@ -5,7 +5,7 @@ import Link from "next/link";
 import Image from "next/image";
 import { Menu, X } from "lucide-react";
 import { usePathname, useRouter } from "next/navigation";
-import { logout, getEmail } from "@/lib/api";
+import { getEmail } from "@/lib/api";
 import { useIsLoggedIn } from "@/lib/useAuth";
 import { fetchAllUsers } from "@/lib/users";
 import { emailOf, initials } from "@/lib/people";
@@ -35,7 +35,6 @@ export default function Sidebar() {
   const router = useRouter();
   const isLoggedIn = useIsLoggedIn();
   const [menuOpen, setMenuOpen] = useState(false);
-  const [loggingOut, setLoggingOut] = useState(false);
 
   // The logged-in user, for the card above Log out: { email, user }.
   // There is no "current user" endpoint, so we find the user whose email
@@ -97,12 +96,13 @@ export default function Sidebar() {
     };
   }, [menuOpen]);
 
-  async function handleLogout() {
+  // Go to the login page FIRST, and log out there (it sees ?logout=1).
+  // If we cleared the token here, the page you're on would flash its
+  // "Please log in" card before the navigation finished.
+  // replace (not push): Back won't return to the page you logged out from.
+  function handleLogout() {
     closeMenu();
-    setLoggingOut(true);
-    await logout();
-    setLoggingOut(false);
-    router.push("/login");
+    router.replace("/login?logout=1");
   }
 
   return (
@@ -224,10 +224,9 @@ export default function Sidebar() {
           <button
             type="button"
             onClick={handleLogout}
-            disabled={loggingOut}
             className="btn-primary py-3 text-center md:py-2"
           >
-            {loggingOut ? "Logging out..." : "Logout"}
+            Logout
           </button>
         ) : (
           <Link
