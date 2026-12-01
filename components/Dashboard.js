@@ -175,7 +175,7 @@ export default function Dashboard() {
     {
       label: "Overdue",
       value: overdueTasks.length,
-      href: "/tasks",
+      href: "/tasks?overdue=1", // opens the tasks list with "Overdue only" ticked
       danger: overdueTasks.length > 0,
     },
     { label: "Due this week", value: dueThisWeek.length, href: "/tasks" },
@@ -191,29 +191,31 @@ export default function Dashboard() {
         </p>
       </div>
 
-      {/* Headline numbers */}
-      <dl className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+      {/* Headline numbers: each whole card is a link */}
+      <ul className="grid grid-cols-2 gap-4 lg:grid-cols-4">
         {stats.map((stat) => (
-          <div key={stat.label} className="card p-4">
-            <dt className="text-sm text-muted">{stat.label}</dt>
-            <dd
-              className={`mt-1 text-3xl font-bold ${stat.danger ? "text-danger" : "text-heading"}`}
+          <li key={stat.label}>
+            <Link
+              href={stat.href}
+              className="card block h-full p-4 hover:border-primary hover:bg-sky-50"
             >
-              <Link href={stat.href} className="hover:underline">
+              <span className="block text-sm text-muted">{stat.label}</span>
+              <span
+                className={`mt-1 block text-3xl font-bold ${stat.danger ? "text-danger" : "text-heading"}`}
+              >
                 {stat.value}
-                <span className="sr-only"> (view {stat.label})</span>
-              </Link>
-            </dd>
-          </div>
+              </span>
+            </Link>
+          </li>
         ))}
-      </dl>
+      </ul>
 
       {/* Two rows of two panels. Grid items in the same row stretch to the
           same height, so the sides line up and the whole thing is a rectangle.
           On phones they stack. */}
       {/* Row 1: what do I need to do now? */}
       <div className="grid gap-6 lg:grid-cols-2">
-        <Panel id="my-tasks-heading" title="My tasks" href="/tasks">
+        <Panel id="my-tasks-heading" title="My tasks" href="/tasks?assigned=me">
           {!me ? (
             <p className="text-sm text-muted">
               Couldn&apos;t match your login email to a user, so your tasks
@@ -244,8 +246,14 @@ export default function Dashboard() {
             <div className="space-y-4">
               {overdueTasks.length > 0 ? (
                 <div>
-                  <h3 className="text-sm font-medium text-danger">
-                    Overdue ({overdueTasks.length})
+                  <h3 className="text-sm font-medium">
+                    {/* Opens the tasks list with "Overdue only" ticked */}
+                    <Link
+                      href="/tasks?overdue=1"
+                      className="text-danger hover:underline"
+                    >
+                      Overdue ({overdueTasks.length})
+                    </Link>
                   </h3>
                   <ul className="divide-y divide-border">
                     {overdueShown.map((task) => (
