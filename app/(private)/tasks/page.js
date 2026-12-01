@@ -185,7 +185,17 @@ export default function TasksPage() {
 
   // ---------- Apply the filters ----------
   const projectOptions = uniqueByName(tasks.map((t) => t.project));
-  const assigneeOptions = uniqueByName(tasks.map((t) => t.assigned_to));
+  const meAsAssignee =
+    tasks
+      .map((t) => t.assigned_to)
+      .find((u) => u && myEmail !== "" && emailOf(u) === myEmail) ?? null;
+
+  // Everyone else who has tasks: you're left out because "Me" already covers you
+  const assigneeOptions = uniqueByName(
+    tasks
+      .map((t) => t.assigned_to)
+      .filter((u) => !meAsAssignee || u?.id !== meAsAssignee.id),
+  );
   const filtersActive =
     filters.status || filters.project || filters.assigned || filters.overdue;
 
@@ -306,7 +316,9 @@ export default function TasksPage() {
                   onChange={(e) => updateFilters({ assigned: e.target.value })}
                 >
                   <option value="">Anyone</option>
-                  <option value="me">Me</option>
+                  <option value="me">
+                    Me{meAsAssignee ? ` (${meAsAssignee.name})` : ""}
+                  </option>
                   <option value="none">Unassigned</option>
                   {assigneeOptions.map((u) => (
                     <option key={u.id} value={u.id}>
