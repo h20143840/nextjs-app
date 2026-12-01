@@ -3,6 +3,10 @@
 nextjs project link to live app
 https://nextjs-app-seven-sandy.vercel.app/
 
+Login:
+Email: student22@myjamjar.com
+Pwd: changeme
+
 github
 https://github.com/h20143840/nextjs-app
 
