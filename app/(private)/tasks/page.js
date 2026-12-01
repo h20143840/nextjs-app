@@ -32,14 +32,93 @@ function filtersFromUrl() {
   };
 }
 
-function filtersToUrl(filters) {
+function filtersToUrl(filters, sort = NO_SORT) {
   const params = new URLSearchParams();
   if (filters.status) params.set("status", filters.status);
   if (filters.project) params.set("project", filters.project);
   if (filters.assigned) params.set("assigned", filters.assigned);
   if (filters.overdue) params.set("overdue", "1");
+  if (sort.key) {
+    params.set("sort", sort.key);
+    if (sort.direction === "desc") params.set("dir", "desc");
+  }
   const query = params.toString();
   return query ? `/tasks?${query}` : "/tasks";
+}
+
+// ---------- Sorting ----------
+// Click a column heading to sort by it; click it again to reverse.
+// Also kept in the URL: /tasks?sort=due or /tasks?sort=due&dir=desc
+const NO_SORT = { key: "", direction: "asc" };
+
+// Order of statuses: To do -> In progress -> Done (from STATUS_OPTIONS)
+const statusRank = (status) =>
+  STATUS_OPTIONS.findIndex((option) => option.value === status);
+
+// What each column sorts by. null = no value (e.g. no due date):
+// those always go to the bottom, whichever direction you sort.
+const SORT_VALUES = {
+  name: (t) => t.name?.toLowerCase() ?? null,
+  status: (t) => statusRank(t.status),
+  project: (t) => t.project?.name?.toLowerCase() ?? null,
+  assigned: (t) => t.assigned_to?.name?.toLowerCase() ?? null,
+  due: (t) => t.due_date?.slice(0, 10) ?? null, // YYYY-MM-DD sorts like a date
+};
+
+function sortFromUrl() {
+  const params = new URLSearchParams(window.location.search);
+  const key = params.get("sort");
+  if (!SORT_VALUES[key]) return NO_SORT;
+  return { key, direction: params.get("dir") === "desc" ? "desc" : "asc" };
+}
+
+function sortTasks(list, sort) {
+  if (!sort.key) return list; // no sort chosen: the API's order
+  const valueOf = SORT_VALUES[sort.key];
+  const flip = sort.direction === "desc" ? -1 : 1;
+  return [...list].sort((a, b) => {
+    const va = valueOf(a);
+    const vb = valueOf(b);
+    if (va === null && vb === null) return 0;
+    if (va === null) return 1; // empty values last
+    if (vb === null) return -1;
+    const result = typeof va === "number" ? va - vb : va.localeCompare(vb);
+    return result * flip;
+  });
+}
+
+// A column heading you can click to sort.
+// aria-sort tells screen readers which way the column is sorted.
+function SortHeader({ label, sortKey, sort, onSort, className = "" }) {
+  const active = sort.key === sortKey;
+  const ascending = sort.direction === "asc";
+  return (
+    <th
+      scope="col"
+      className={className}
+      aria-sort={active ? (ascending ? "ascending" : "descending") : "none"}
+    >
+      <button
+        type="button"
+        onClick={() => onSort(sortKey)}
+        className="inline-flex items-center gap-1 font-semibold uppercase tracking-wide hover:text-primary-hover"
+        title={
+          active
+            ? `Sorted ${ascending ? "ascending" : "descending"}. Click to reverse`
+            : `Sort by ${label}`
+        }
+      >
+        {label}
+        {/* The little triangle: faint when this column isn't sorted */}
+        <span
+          aria-hidden="true"
+          className={`text-[10px] ${active ? "" : "opacity-30"}`}
+        >
+          {active && !ascending ? "▲" : "▼"}
+        </span>
+      </button>
+    </th>
+  );
 }
 
 // Sorted, de-duplicated { id, name } list (for the dropdowns)
@@ -67,6 +146,7 @@ export default function TasksPage() {
   const [confirm, confirmDialog] = useConfirm();
 
   const [filters, setFilters] = useState(NO_FILTERS);
+  const [sort, setSort] = useState(NO_SORT);
   const [myEmail, setMyEmail] = useState(""); // for the "Me" filter
 
   // Stops "waiting for the new task" after leaving the page
@@ -87,6 +167,7 @@ export default function TasksPage() {
         if (ignore) return;
         setTasks(list);
         setFilters(filtersFromUrl());
+        setSort(sortFromUrl());
         setMyEmail(getEmail()?.toLowerCase() ?? "");
       } catch (err) {
         if (!ignore) setError(err.message);
@@ -154,7 +235,17 @@ export default function TasksPage() {
   function updateFilters(changes) {
     const next = { ...filters, ...changes };
     setFilters(next);
-    window.history.replaceState(null, "", filtersToUrl(next));
+    window.history.replaceState(null, "", filtersToUrl(next, sort));
+  }
+
+  // Click a heading: sort by it (A→Z first), or reverse it if already sorted
+  function handleSort(key) {
+    const next =
+      sort.key === key
+        ? { key, direction: sort.direction === "asc" ? "desc" : "asc" }
+        : { key, direction: "asc" };
+    setSort(next);
+    window.history.replaceState(null, "", filtersToUrl(filters, next));
   }
 
   function clearFilters() {
@@ -237,12 +328,15 @@ export default function TasksPage() {
     return task.assigned_to?.id === filters.assigned;
   }
 
-  const shownTasks = tasks.filter(
-    (t) =>
-      (!filters.status || t.status === filters.status) &&
-      (!filters.project || t.project?.id === filters.project) &&
-      matchesAssigned(t) &&
-      (!filters.overdue || isOverdue(t)),
+  const shownTasks = sortTasks(
+    tasks.filter(
+      (t) =>
+        (!filters.status || t.status === filters.status) &&
+        (!filters.project || t.project?.id === filters.project) &&
+        matchesAssigned(t) &&
+        (!filters.overdue || isOverdue(t)),
+    ),
+    sort,
   );
 
   return (
@@ -416,17 +510,39 @@ export default function TasksPage() {
                 <caption className="sr-only">List of tasks</caption>
                 <thead>
                   <tr>
-                    <th scope="col">Task</th>
-                    <th scope="col">Status</th>
-                    <th scope="col" className="hidden md:table-cell">
-                      Project
-                    </th>
-                    <th scope="col" className="hidden lg:table-cell">
-                      Assigned to
-                    </th>
-                    <th scope="col" className="hidden sm:table-cell">
-                      Due
-                    </th>
+                    <SortHeader
+                      label="Task"
+                      sortKey="name"
+                      sort={sort}
+                      onSort={handleSort}
+                    />
+                    <SortHeader
+                      label="Status"
+                      sortKey="status"
+                      sort={sort}
+                      onSort={handleSort}
+                    />
+                    <SortHeader
+                      label="Project"
+                      sortKey="project"
+                      sort={sort}
+                      onSort={handleSort}
+                      className="hidden md:table-cell"
+                    />
+                    <SortHeader
+                      label="Assigned to"
+                      sortKey="assigned"
+                      sort={sort}
+                      onSort={handleSort}
+                      className="hidden lg:table-cell"
+                    />
+                    <SortHeader
+                      label="Due"
+                      sortKey="due"
+                      sort={sort}
+                      onSort={handleSort}
+                      className="hidden sm:table-cell"
+                    />
                     <th scope="col" className="text-right">
                       <span className="sr-only">Actions</span>
                     </th>
